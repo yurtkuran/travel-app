@@ -45,6 +45,9 @@ export function securityHeaders(
 }
 
 const nextConfig: NextConfig = {
+  // The repository maintains its own AGENTS.md; stop `next dev` from
+  // creating or editing it when an AI coding agent starts the dev server.
+  agentRules: false,
   allowedDevOrigins: ["127.0.0.1"],
   distDir: process.env.NEXT_DIST_DIR || ".next",
   experimental: {

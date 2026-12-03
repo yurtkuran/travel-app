@@ -13,7 +13,9 @@ import {
 } from "@/features/auth/server/setup-tokens";
 
 const sql = getSqlClient();
-const baseUrl = "http://localhost:3000";
+// Requests must use the configured auth origin, which Better Auth trusts.
+// CI and local test environments configure different values.
+const baseUrl = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 
 function request(path: string, body: Record<string, unknown>) {
   return new Request(`${baseUrl}/api/auth${path}`, {
