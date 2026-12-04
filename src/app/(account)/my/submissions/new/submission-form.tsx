@@ -1,9 +1,12 @@
 "use client";
 
+import { urlInputProps } from "@/features/places/url-input";
 import { useActionState, useEffect, useRef } from "react";
 
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
+import type { LinkLabelOption } from "@/features/places/links";
+import { PlaceLinksField } from "@/features/places/place-links-field";
 import { initialSubmissionActionState } from "@/features/places/submission-action-state";
 import type { OwnedSubmissionDetail } from "@/features/places/server/submissions";
 
@@ -24,10 +27,12 @@ function describedBy(helpId: string, errorId: string, error?: string) {
 export function SubmissionForm({
   categories,
   cities,
+  labels,
   submission,
 }: {
   categories: { id: string; label: string }[];
   cities: { id: string; label: string }[];
+  labels: LinkLabelOption[];
   submission?: OwnedSubmissionDetail;
 }) {
   const [state, action, pending] = useActionState(
@@ -235,6 +240,25 @@ export function SubmissionForm({
         </div>
       </fieldset>
 
+      <fieldset aria-labelledby="place-links-title" className="form-section">
+        <div className="form-section__heading">
+          <h2 className="form-section__title" id="place-links-title">
+            Links
+          </h2>
+          <p className="form-section__description">
+            Share reviews, articles, or videos about the place. Links are
+            published with the place after review.
+          </p>
+        </div>
+        <PlaceLinksField
+          customLabelNote="Your label is used for this link. An administrator reviews new labels before they are offered to everyone."
+          error={state.fieldErrors.links}
+          initialLinks={submission?.links}
+          labels={labels}
+          onChange={markDirty}
+        />
+      </fieldset>
+
       <fieldset
         aria-labelledby="place-provenance-title"
         className="form-section"
@@ -286,8 +310,8 @@ export function SubmissionForm({
               id="submission-source-url"
               maxLength={2048}
               name="sourceUrl"
-              placeholder="https://…"
-              type="url"
+              placeholder="www.example.com"
+              {...urlInputProps}
               defaultValue={submission?.sourceUrl ?? ""}
             />
             <p className="field-help" id="submission-source-url-help">

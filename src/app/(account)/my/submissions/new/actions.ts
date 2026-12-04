@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { requireCurrentSession } from "@/features/auth/server/session";
 import type { SubmissionActionState } from "@/features/places/submission-action-state";
+import { linksFromFormData } from "@/features/places/server/links";
 import {
   createPlaceDraft,
   placeDraftSchema,
@@ -20,6 +21,7 @@ function submissionInput(formData: FormData) {
     categoryId: String(formData.get("categoryId") ?? ""),
     cityId: String(formData.get("cityId") ?? ""),
     description: String(formData.get("description") ?? ""),
+    links: linksFromFormData(formData),
     name: String(formData.get("name") ?? ""),
     phone: String(formData.get("phone") ?? ""),
     postalCode: String(formData.get("postalCode") ?? ""),

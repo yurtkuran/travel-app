@@ -5,6 +5,11 @@ import { ZodError } from "zod";
 
 import { requireCurrentSession } from "@/features/auth/server/session";
 import {
+  linksFromFormData,
+  PlaceLinkError,
+} from "@/features/places/server/links";
+import type { CanonicalPlaceInput } from "@/features/places/server/management";
+import {
   createChangeProposal,
   ProposalError,
 } from "@/features/places/server/proposals";
@@ -25,6 +30,7 @@ export async function createProposalAction(formData: FormData) {
         categoryId: String(formData.get("categoryId") ?? ""),
         cityId: String(formData.get("cityId") ?? ""),
         description: String(formData.get("description") ?? ""),
+        links: linksFromFormData(formData) as CanonicalPlaceInput["links"],
         name: String(formData.get("name") ?? ""),
         phone: String(formData.get("phone") ?? ""),
         postalCode: String(formData.get("postalCode") ?? ""),
@@ -34,7 +40,11 @@ export async function createProposalAction(formData: FormData) {
       String(formData.get("submitterNotes") ?? ""),
     );
   } catch (error) {
-    if (error instanceof ProposalError || error instanceof ZodError) {
+    if (
+      error instanceof ProposalError ||
+      error instanceof PlaceLinkError ||
+      error instanceof ZodError
+    ) {
       redirect(`${returnTo}?error=validation`);
     }
     throw error;

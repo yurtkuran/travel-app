@@ -1,6 +1,11 @@
 "use client";
 
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
+import type {
+  LinkLabelOption,
+  PlaceLinkDisplay,
+} from "@/features/places/links";
+import { PlaceLinksField } from "@/features/places/place-links-field";
 
 import { createProposalAction } from "./actions";
 
@@ -11,6 +16,7 @@ interface PlaceValues {
   cityId: string;
   description: string | null;
   id: string;
+  links: PlaceLinkDisplay[];
   name: string;
   phone: string | null;
   postalCode: string | null;
@@ -22,13 +28,15 @@ interface PlaceValues {
 export function ProposalForm({
   categories,
   cities,
+  labels,
   place,
 }: {
   categories: { id: string; label: string }[];
   cities: { id: string; label: string }[];
+  labels: LinkLabelOption[];
   place: PlaceValues;
 }) {
-  const { formProps } = useUnsavedChanges();
+  const { formProps, markDirty } = useUnsavedChanges();
 
   return (
     <form
@@ -174,6 +182,22 @@ export function ProposalForm({
             </p>
           </div>
         </div>
+      </fieldset>
+      <fieldset aria-labelledby="proposal-links-title" className="form-section">
+        <div className="form-section__heading">
+          <h2 className="form-section__title" id="proposal-links-title">
+            Links
+          </h2>
+          <p className="form-section__description">
+            Reviews, articles, or videos about the place.
+          </p>
+        </div>
+        <PlaceLinksField
+          customLabelNote="Your label is used for this link. An administrator reviews new labels before they are offered to everyone."
+          initialLinks={place.links}
+          labels={labels}
+          onChange={markDirty}
+        />
       </fieldset>
       <div className="submission-form__actions">
         <p>Submitting creates an immutable review record of these values.</p>

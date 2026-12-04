@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { PageHeading } from "@/components/ui/page-heading";
 import { requireCurrentSession } from "@/features/auth/server/session";
+import { listActiveLinkLabels } from "@/features/places/server/links";
 import {
   getOwnSubmission,
   listSubmissionTaxonomy,
 } from "@/features/places/server/submissions";
+import { PlaceLinkList } from "@/features/places/place-link-list";
 import { SubmissionStatus } from "@/features/places/submission-status";
 
 import { SubmissionForm } from "../new/submission-form";
@@ -42,7 +44,12 @@ export default async function SubmissionPage({
   const created = typeof query.created === "string" ? query.created : undefined;
   const updated = typeof query.updated === "string" ? query.updated : undefined;
   const editing = query.edit === "true" && submission.status === "draft";
-  const taxonomy = editing ? await listSubmissionTaxonomy(session.actor) : null;
+  const [taxonomy, labels] = editing
+    ? await Promise.all([
+        listSubmissionTaxonomy(session.actor),
+        listActiveLinkLabels(),
+      ])
+    : [null, []];
 
   return (
     <>
@@ -92,6 +99,7 @@ export default async function SubmissionPage({
         <SubmissionForm
           categories={taxonomy.categories}
           cities={taxonomy.cities}
+          labels={labels}
           submission={submission}
         />
       ) : (
@@ -109,6 +117,16 @@ export default async function SubmissionPage({
               <Detail label="Address city" value={submission.addressCity} />
               <Detail label="Postal code" value={submission.postalCode} />
               <Detail label="Phone number" value={submission.phone} />
+              <div className="detail-item">
+                <dt>Links</dt>
+                <dd>
+                  {submission.links.length ? (
+                    <PlaceLinkList links={submission.links} />
+                  ) : (
+                    "Not provided"
+                  )}
+                </dd>
+              </div>
             </dl>
           </section>
           <section className="detail-panel detail-panel--private">

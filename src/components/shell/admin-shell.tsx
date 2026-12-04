@@ -33,6 +33,7 @@ export function AdminShell({
               <p className="admin-nav__label">Management</p>
               <NavLink href="/admin/cities">Cities</NavLink>
               <NavLink href="/admin/categories">Categories</NavLink>
+              <NavLink href="/admin/link-labels">Link labels</NavLink>
               <NavLink href="/admin/reviews">Reviews</NavLink>
               <NavLink href="/admin/users">Users</NavLink>
               <NavLink href="/admin/audit">Audit</NavLink>

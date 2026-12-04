@@ -1,7 +1,5 @@
 import "server-only";
 
-import { isIP } from "node:net";
-
 import type postgres from "postgres";
 import { z } from "zod";
 
@@ -11,6 +9,15 @@ import {
   requireOwnership,
   type Actor,
 } from "@/features/auth/permissions";
+import { type PlaceLinkDisplay, withHttps } from "@/features/places/links";
+import {
+  listPlaceLinks,
+  placeLinksSchema,
+  replaceLabelledLinks,
+} from "@/features/places/server/links";
+import { isSafePublicHttpsUrl } from "@/features/places/server/urls";
+
+export { isSafePublicHttpsUrl };
 
 type Transaction = postgres.TransactionSql<Record<string, never>>;
 
@@ -48,60 +55,17 @@ const optionalUuid = (label: string) =>
     .optional()
     .default("");
 
-function isPrivateIpv4(hostname: string) {
-  const parts = hostname.split(".").map(Number);
-  const [first, second] = parts;
-  return (
-    first === 10 ||
-    first === 127 ||
-    (first === 169 && second === 254) ||
-    (first === 172 && second !== undefined && second >= 16 && second <= 31) ||
-    (first === 192 && second === 168) ||
-    first === 0
-  );
-}
-
-export function isSafePublicHttpsUrl(value: string) {
-  try {
-    const url = new URL(value);
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      !url.hostname
-    ) {
-      return false;
-    }
-    const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
-    if (hostname === "localhost" || hostname.endsWith(".local")) return false;
-    const ipVersion = isIP(hostname);
-    if (ipVersion === 4) return !isPrivateIpv4(hostname);
-    if (ipVersion === 6) {
-      const normalized = hostname.toLowerCase();
-      return !(
-        normalized === "::" ||
-        normalized === "::1" ||
-        normalized.startsWith("fc") ||
-        normalized.startsWith("fd") ||
-        normalized.startsWith("fe8") ||
-        normalized.startsWith("fe9") ||
-        normalized.startsWith("fea") ||
-        normalized.startsWith("feb")
-      );
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 const optionalHttpsUrl = z
   .string()
-  .trim()
-  .max(2048, "Source URL must be 2,048 characters or fewer")
-  .refine(
-    (value) => value === "" || isSafePublicHttpsUrl(value),
-    "Enter a public HTTPS URL without embedded credentials",
+  .transform(withHttps)
+  .pipe(
+    z
+      .string()
+      .max(2048, "Source URL must be 2,048 characters or fewer")
+      .refine(
+        (value) => value === "" || isSafePublicHttpsUrl(value),
+        "Enter a public HTTPS URL without embedded credentials",
+      ),
   )
   .transform((value) => value || undefined)
   .optional()
@@ -120,6 +84,7 @@ export const placeDraftSchema = z.object({
   categoryId: optionalUuid("category"),
   cityId: optionalUuid("city"),
   description: optionalText(5000, "Description", false),
+  links: placeLinksSchema.optional().default([]),
   name: optionalText(160, "Place name"),
   phone: optionalText(50, "Phone number"),
   postalCode: optionalText(32, "Postal code"),
@@ -283,6 +248,11 @@ export async function createPlaceDraft(
       )
     `;
 
+    await replaceLabelledLinks(transaction, place.id, input.links, {
+      actorId: actor.id,
+      share: false,
+    });
+
     await transaction`
       insert into audit_events (actor_type, actor_user_id, action, target_type, target_id)
       values (
@@ -354,6 +324,10 @@ export async function updatePlaceDraft(
              updated_at = now()
        where place_id = ${placeId}
     `;
+    await replaceLabelledLinks(transaction, placeId, input.links, {
+      actorId: actor.id,
+      share: false,
+    });
     await transaction`
       insert into audit_events (actor_type, actor_user_id, action, target_type, target_id)
       values (
@@ -400,6 +374,7 @@ export interface OwnedSubmissionDetail extends SubmissionListItem {
   categoryId: string | null;
   cityId: string | null;
   description: string | null;
+  links: PlaceLinkDisplay[];
   phone: string | null;
   postalCode: string | null;
   moderationReason: string | null;
@@ -415,7 +390,8 @@ export interface OwnedSubmissionDetail extends SubmissionListItem {
 
 export async function getOwnSubmission(actor: Actor, placeId: string) {
   requireCapability(actor, "submissions.manageOwn");
-  const [submission] = await getSqlClient()<OwnedSubmissionDetail[]>`
+  const sql = getSqlClient();
+  const [submission] = await sql<Omit<OwnedSubmissionDetail, "links">[]>`
     select p.id,
            p.name,
            p.status,
@@ -447,7 +423,7 @@ export async function getOwnSubmission(actor: Actor, placeId: string) {
   `;
   if (!submission) return null;
   requireOwnership(actor, submission.submittedByUserId ?? "");
-  return submission;
+  return { ...submission, links: await listPlaceLinks(sql, submission.id) };
 }
 
 export async function listSubmissionTaxonomy(actor: Actor) {
