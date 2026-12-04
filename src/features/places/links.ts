@@ -47,3 +47,61 @@ export function withHttps(value: string) {
   if (trimmed.startsWith("//")) return `https:${trimmed}`;
   return `https://${trimmed}`;
 }
+
+/**
+ * A place's review and social pages, each stored once as its own link type.
+ * `domain` is a regular expression for the site's host, used both to check
+ * the address on the server and as the input's pattern in the browser.
+ */
+export const placeProfileLinks = [
+  {
+    domain: String.raw`yelp\.[a-z]{2,3}(\.[a-z]{2})?`,
+    key: "yelp",
+    label: "Yelp",
+    placeholder: "www.yelp.com/biz/place-name",
+  },
+  {
+    domain: String.raw`(facebook|fb)\.com`,
+    key: "facebook",
+    label: "Facebook",
+    placeholder: "www.facebook.com/placename",
+  },
+  {
+    domain: String.raw`instagram\.com`,
+    key: "instagram",
+    label: "Instagram",
+    placeholder: "www.instagram.com/placename",
+  },
+  {
+    domain: String.raw`(youtube\.com|youtu\.be)`,
+    key: "youtube",
+    label: "YouTube",
+    placeholder: "www.youtube.com/@placename",
+  },
+  {
+    domain: String.raw`linkedin\.com`,
+    key: "linkedin",
+    label: "LinkedIn",
+    placeholder: "www.linkedin.com/company/placename",
+  },
+] as const;
+
+export type PlaceProfileKey = (typeof placeProfileLinks)[number]["key"];
+export type PlaceProfileUrls = Record<PlaceProfileKey, string | null>;
+
+/** The input pattern for a profile field; the scheme may be left off. */
+export function profileInputPattern(domain: string) {
+  return String.raw`(https:\/\/)?([A-Za-z0-9\-]+\.)*${domain}([\/?#].*)?`;
+}
+
+/** Whether an https URL is on the profile's site (or one of its subdomains). */
+export function isProfileUrl(domain: string, url: string) {
+  try {
+    const { hostname } = new URL(url);
+    return new RegExp(String.raw`^([a-z0-9-]+\.)*${domain}$`, "i").test(
+      hostname.replace(/\.$/, ""),
+    );
+  } catch {
+    return false;
+  }
+}

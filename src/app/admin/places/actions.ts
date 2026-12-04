@@ -20,6 +20,7 @@ import {
   updateCanonicalPlace,
   updatePlaceLinks,
 } from "@/features/places/server/management";
+import { placeProfileLinks } from "@/features/places/links";
 import {
   linksFromFormData,
   PlaceLinkError,
@@ -37,6 +38,9 @@ const input = (formData: FormData) => ({
   postalCode: String(formData.get("postalCode") ?? ""),
   streetAddress: String(formData.get("streetAddress") ?? ""),
   typeLabel: String(formData.get("typeLabel") ?? ""),
+  ...Object.fromEntries(
+    placeProfileLinks.map(({ key }) => [key, String(formData.get(key) ?? "")]),
+  ),
 });
 export async function createPlaceAction(formData: FormData) {
   const session = await requireAdminSession();

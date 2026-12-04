@@ -227,6 +227,64 @@ describe("place links", () => {
     ).rejects.toBeInstanceOf(ZodError);
   });
 
+  test("stores Yelp and social profile pages once each", async () => {
+    const place = await createCanonicalPlace(admin, {
+      ...placeValues(`Profiles ${randomUUID()}`, [
+        link({ labelId: yelpId, url: "https://example.com/review" }),
+      ]),
+      facebook: "facebook.com/profileplace",
+      instagram: "https://www.instagram.com/profileplace",
+      yelp: "www.yelp.com/biz/profile-place",
+    });
+    placeIds.push(place.id);
+    const managed = await getManagedPlace(admin, place.id);
+    expect(managed).toMatchObject({
+      facebook: "https://facebook.com/profileplace",
+      instagram: "https://www.instagram.com/profileplace",
+      linkedin: null,
+      officialWebsite: "https://example.com",
+      yelp: "https://www.yelp.com/biz/profile-place",
+      youtube: null,
+    });
+    // Labelled links are kept alongside the profile pages.
+    expect(managed?.links.map(({ url }) => url)).toEqual([
+      "https://example.com/review",
+    ]);
+    expect(await getPublishedPlace(place.id)).toMatchObject({
+      facebook: "https://facebook.com/profileplace",
+      yelp: "https://www.yelp.com/biz/profile-place",
+    });
+
+    // Clearing a field removes it; the others stay.
+    await updateCanonicalPlace(admin, place.id, {
+      ...placeValues(managed!.name),
+      instagram: "https://www.instagram.com/profileplace",
+      youtube: "youtu.be/abc123",
+    });
+    expect(await getManagedPlace(admin, place.id)).toMatchObject({
+      facebook: null,
+      instagram: "https://www.instagram.com/profileplace",
+      yelp: null,
+      youtube: "https://youtu.be/abc123",
+    });
+  });
+
+  test("rejects a profile address on the wrong site", async () => {
+    for (const values of [
+      { yelp: "https://example.com/biz/place" },
+      { facebook: "https://yelp.com/biz/place" },
+      { instagram: "https://instagram.com.example.com/place" },
+      { linkedin: "http://www.linkedin.com/company/place" },
+    ]) {
+      await expect(
+        createCanonicalPlace(admin, {
+          ...placeValues(`Wrong site ${randomUUID()}`),
+          ...values,
+        }),
+      ).rejects.toBeInstanceOf(ZodError);
+    }
+  });
+
   test("validates link URLs, labels, and the per-place limit", async () => {
     const name = `Invalid ${randomUUID()}`;
     await expect(

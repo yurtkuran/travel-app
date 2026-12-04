@@ -1798,6 +1798,15 @@ a.metric-card:hover .metric-card__label {
   font-size: 0.8125rem;
 }
 
+.place-profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .link-label-actions {
   display: inline-flex;
   gap: 0.5rem;

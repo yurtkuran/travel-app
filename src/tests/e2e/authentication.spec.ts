@@ -497,6 +497,18 @@ test.describe("authentication boundaries", () => {
     await page
       .getByLabel("Map listing")
       .fill("https://maps.example.com/browser-place");
+    // A profile address on the wrong site is caught before saving.
+    const yelpField = page.getByLabel("Yelp", { exact: true });
+    await yelpField.fill("example.com/not-yelp");
+    expect(
+      await yelpField.evaluate(
+        (input: HTMLInputElement) => input.validity.patternMismatch,
+      ),
+    ).toBe(true);
+    await yelpField.fill("www.yelp.com/biz/browser-place");
+    await page
+      .getByLabel("Instagram", { exact: true })
+      .fill("instagram.com/browserplace");
     await page
       .locator("form.taxonomy-form")
       .getByRole("button", { name: "Save", exact: true })
@@ -559,6 +571,12 @@ test.describe("authentication boundaries", () => {
     await expect(
       page.getByRole("link", { name: "View on map" }),
     ).toHaveAttribute("href", "https://maps.example.com/browser-place");
+    const profileLinks = page.locator(".place-profile-links a");
+    await expect(profileLinks).toHaveText(["Yelp", "Instagram"]);
+    await expect(profileLinks.first()).toHaveAttribute(
+      "href",
+      "https://www.yelp.com/biz/browser-place",
+    );
     const publicLinks = page.locator(".place-link-list a");
     await expect(publicLinks).toHaveText([
       "Browser Place on Yelp",

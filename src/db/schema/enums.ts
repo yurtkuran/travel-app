@@ -17,6 +17,10 @@ export const linkTypeEnum = pgEnum("place_link_type", [
   "reservation",
   "directory_listing",
   "other",
+  "yelp",
+  "facebook",
+  "youtube",
+  "linkedin",
 ]);
 
 export const mediaStatusEnum = pgEnum("media_status", [

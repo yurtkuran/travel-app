@@ -4,11 +4,18 @@ import { z } from "zod";
 
 import { getSqlClient } from "@/db/client";
 import { requireCapability, type Actor } from "@/features/auth/permissions";
-import type { PlaceLinkDisplay } from "@/features/places/links";
+import type {
+  PlaceLinkDisplay,
+  PlaceProfileUrls,
+} from "@/features/places/links";
 import {
   listPlaceLinks,
   shareCustomLinkLabels,
 } from "@/features/places/server/links";
+import {
+  primaryLinkColumns,
+  primaryLinkSelect,
+} from "@/features/places/server/management";
 
 const moderationListSchema = z.object({
   page: z.coerce.number().int().positive().default(1).catch(1),
@@ -259,7 +266,7 @@ export async function rejectSubmission(
   });
 }
 
-export interface PublicPlaceDetail {
+export interface PublicPlaceDetail extends PlaceProfileUrls {
   addressLine2: string | null;
   addressCity: string | null;
   /** Address city (or the browse city), region, and country. */
@@ -298,20 +305,14 @@ export async function getPublishedPlace(
            p.phone,
            p.latitude::text as latitude,
            p.longitude::text as longitude,
-           links."officialWebsite",
-           links."mapListing",
+           ${sql.unsafe(primaryLinkColumns)},
            concat_ws(', ', city.name, city.region, city.country) as "cityLabel",
            concat_ws(', ', coalesce(p.address_city, city.name), city.region, city.country) as "addressLocality",
            category.name as "categoryName"
       from places p
       join cities city on city.id = p.city_id
       join categories category on category.id = p.category_id
-      left join lateral (
-        select max(url) filter (where type = 'official_website') as "officialWebsite",
-               max(url) filter (where type = 'map_listing') as "mapListing"
-          from place_links
-         where place_id = p.id
-      ) links on true
+      left join lateral (${sql.unsafe(primaryLinkSelect)}) links on true
      where p.id = ${placeId}
        and p.status = 'published'
   `;
