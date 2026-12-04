@@ -102,7 +102,7 @@ is satisfied.
 
 | ID      | Item                                                 | Status   |
 | ------- | ---------------------------------------------------- | -------- |
-| QA-001  | Restore passing CI on `master`                       | Captured |
+| QA-001  | Restore passing CI on `master`                       | Done     |
 | PLC-001 | Preserve the submitted recommendation date           | Captured |
 | PLC-002 | Remove the short summary in favor of the description | Done     |
 | PLC-003 | Geocode place addresses into map coordinates         | Captured |
@@ -116,7 +116,15 @@ is satisfied.
 
 **Classification:** Quality — blocks merging dependency and feature work.
 
-The browser test _allows an administrator to create city and category
+**Resolution (2026-12-03):** The city form, a client component, built its
+country names with `Intl.DisplayNames` on both the server and the browser. Node
+and Chromium ship different ICU data (for example "Falkland Islands" vs
+"Falkland Islands (Islas Malvinas)"), so every load of `/admin/cities` failed
+hydration and React rebuilt the form, wiping any fields the test had already
+filled. The server now computes the list once and passes it to the form, and
+the test fails on any hydration error on that page instead of timing out.
+
+**Original finding:** The browser test _allows an administrator to create city and category
 taxonomy_ (`src/tests/e2e/authentication.spec.ts`) has failed on every `master`
 push since `5a52f38`. The expected "was created" status message never appears,
 and the server logs report React hydration mismatches. Because the failure is

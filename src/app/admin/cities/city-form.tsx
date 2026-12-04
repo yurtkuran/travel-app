@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { initialTaxonomyActionState } from "@/features/taxonomy/action-state";
-import { countries } from "@/features/taxonomy/countries";
+import type { Country } from "@/features/taxonomy/countries";
 import { usStates } from "@/features/taxonomy/us-states";
 
 import { createCityAction } from "./actions";
@@ -17,7 +17,11 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   ) : null;
 }
 
-export function CityForm() {
+// Country names come from the server as props. Computing them here with
+// Intl.DisplayNames would differ between Node and the browser (for example
+// "Falkland Islands" vs "Falkland Islands (Islas Malvinas)"), which breaks
+// hydration and resets the form.
+export function CityForm({ countries }: { countries: Country[] }) {
   const [state, action, pending] = useActionState(
     createCityAction,
     initialTaxonomyActionState,

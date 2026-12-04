@@ -4,6 +4,7 @@ import { PageHeading } from "@/components/ui/page-heading";
 import { Pagination } from "@/components/ui/pagination";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { requireAdminSession } from "@/features/auth/server/session";
+import { countries } from "@/features/taxonomy/countries";
 import {
   listCities,
   type CityListItem,
@@ -38,7 +39,7 @@ export default async function AdminCitiesPage({
   return (
     <>
       <PageHeading title="Manage cities" />
-      <CityForm />
+      <CityForm countries={countries} />
       <section aria-labelledby="city-list-title" className="management-list">
         <div className="management-list__heading">
           <div>
