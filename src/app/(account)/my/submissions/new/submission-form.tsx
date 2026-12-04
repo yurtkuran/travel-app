@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef } from "react";
 
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
@@ -39,6 +39,20 @@ export function SubmissionForm({
   useEffect(() => {
     if (state.status === "error") markDirty();
   }, [markDirty, state.revision, state.status]);
+
+  // Pre-fill a new submission with the submitter's local date. It is set after
+  // hydration because the server's date (UTC) can differ from the browser's.
+  const recommendedOnRef = useRef<HTMLInputElement>(null);
+  const isNew = !submission;
+  useEffect(() => {
+    const input = recommendedOnRef.current;
+    if (!isNew || !input || input.value) return;
+    const today = new Date();
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const local = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    input.defaultValue = local;
+    input.value = local;
+  }, [isNew]);
 
   return (
     <form action={action} className="submission-form" {...formProps}>
@@ -282,6 +296,26 @@ export function SubmissionForm({
             <FieldError
               id="submission-source-url-error"
               message={state.fieldErrors.sourceUrl}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="submission-recommended-on">Date recommended</label>
+            <input
+              aria-describedby={
+                state.fieldErrors.recommendedOn
+                  ? "submission-recommended-on-error"
+                  : undefined
+              }
+              aria-invalid={Boolean(state.fieldErrors.recommendedOn)}
+              id="submission-recommended-on"
+              name="recommendedOn"
+              ref={recommendedOnRef}
+              type="date"
+              defaultValue={submission?.recommendedOn ?? ""}
+            />
+            <FieldError
+              id="submission-recommended-on-error"
+              message={state.fieldErrors.recommendedOn}
             />
           </div>
           <div className="form-field form-grid__wide">

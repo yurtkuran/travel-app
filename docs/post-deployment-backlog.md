@@ -103,7 +103,7 @@ is satisfied.
 | ID      | Item                                                 | Status   |
 | ------- | ---------------------------------------------------- | -------- |
 | QA-001  | Restore passing CI on `master`                       | Done     |
-| PLC-001 | Preserve the submitted recommendation date           | Captured |
+| PLC-001 | Preserve the submitted recommendation date           | Done     |
 | PLC-002 | Remove the short summary in favor of the description | Done     |
 | PLC-003 | Geocode place addresses into map coordinates         | Captured |
 | PLC-004 | Add an optional address city to places               | Done     |
@@ -142,7 +142,13 @@ Expected outcome:
 
 **Classification:** Data integrity — blocks Phase 9A exit.
 
-PR #10 removed the **Date recommended** field and now writes the place's
+**Decision (2026-12-03):** The recommendation date stays part of private
+provenance as an optional **Date recommended** field on the submission form.
+A new submission pre-fills it with the submitter's local date (set in the
+browser, so it does not depend on the server's UTC date). Saves store exactly
+what the submitter entered, or nothing when cleared; the date is never derived.
+
+**Original finding:** PR #10 removed the **Date recommended** field and now writes the place's
 creation date into `recommended_on`. Draft updates overwrite the stored value
 on every save, so a date entered before the change is lost when the draft is
 next saved. The value is also derived from the database's UTC date, which can
