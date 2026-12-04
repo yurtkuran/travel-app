@@ -107,6 +107,13 @@ const optionalHttpsUrl = z
   .optional()
   .default("");
 
+// A YYYY-MM-DD string naming a real day (rejects 2026-02-30).
+function isCalendarDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
 export const placeDraftSchema = z.object({
   addressCity: optionalText(120, "Address city"),
   addressLine2: optionalText(120, "Address Line 2"),
@@ -116,6 +123,16 @@ export const placeDraftSchema = z.object({
   name: optionalText(160, "Place name"),
   phone: optionalText(50, "Phone number"),
   postalCode: optionalText(32, "Postal code"),
+  recommendedOn: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === "" || isCalendarDate(value),
+      "Enter a valid recommendation date",
+    )
+    .transform((value) => value || undefined)
+    .optional()
+    .default(""),
   sourceName: optionalText(160, "Source name"),
   sourceType: z
     .union([z.enum(recommendationSourceTypes), z.literal("")])
@@ -208,7 +225,7 @@ export async function createPlaceDraft(
 
   return sql.begin(async (transaction) => {
     await assertAvailableTaxonomy(transaction, input);
-    const [place] = await transaction<{ id: string; recommendedOn: string }[]>`
+    const [place] = await transaction<{ id: string }[]>`
       insert into places (
         name,
         city_id,
@@ -242,7 +259,7 @@ export async function createPlaceDraft(
         ${actor.id},
         ${intent === "submit" ? new Date().toISOString() : null}
       )
-      returning id, created_at::date::text as "recommendedOn"
+      returning id
     `;
     if (!place) throw new Error("Place creation did not return a record");
 
@@ -261,7 +278,7 @@ export async function createPlaceDraft(
         ${input.sourceType || null},
         ${input.sourceName || null},
         ${input.sourceUrl || null},
-        ${place.recommendedOn},
+        ${input.recommendedOn || null},
         ${input.submissionNotes || null}
       )
     `;
@@ -294,15 +311,10 @@ export async function updatePlaceDraft(
 
   return sql.begin(async (transaction) => {
     const [draft] = await transaction<
-      {
-        recommendedOn: string;
-        status: string;
-        submittedByUserId: string | null;
-      }[]
+      { status: string; submittedByUserId: string | null }[]
     >`
       select status,
-             submitted_by_user_id as "submittedByUserId",
-             created_at::date::text as "recommendedOn"
+             submitted_by_user_id as "submittedByUserId"
         from places
        where id = ${placeId}
        for update
@@ -337,7 +349,7 @@ export async function updatePlaceDraft(
          set source_type = ${input.sourceType || null},
              source_name = ${input.sourceName || null},
              source_url = ${input.sourceUrl || null},
-             recommended_on = ${draft.recommendedOn},
+             recommended_on = ${input.recommendedOn || null},
              submission_notes = ${input.submissionNotes || null},
              updated_at = now()
        where place_id = ${placeId}

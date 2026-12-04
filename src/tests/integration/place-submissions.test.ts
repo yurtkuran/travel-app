@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { ZodError } from "zod";
 
 import { getSqlClient } from "@/db/client";
 import { AuthorizationError, type Actor } from "@/features/auth/permissions";
@@ -135,6 +136,38 @@ describe("place submission lifecycle", () => {
     ).rejects.toBeInstanceOf(PlaceSubmissionError);
   });
 
+  test("keeps the entered recommendation date when a draft is updated", async () => {
+    const draft = await createPlaceDraft(
+      actor,
+      { name: "Dated Draft", recommendedOn: "2026-10-15" },
+      "draft",
+    );
+    createdPlaceIds.push(draft.id);
+    await updatePlaceDraft(
+      actor,
+      draft.id,
+      { name: "Dated Draft Renamed", recommendedOn: "2026-10-15" },
+      "draft",
+    );
+    expect(await getOwnSubmission(actor, draft.id)).toMatchObject({
+      recommendedOn: "2026-10-15",
+    });
+
+    await updatePlaceDraft(actor, draft.id, { name: "Undated Draft" }, "draft");
+    expect(await getOwnSubmission(actor, draft.id)).toMatchObject({
+      recommendedOn: null,
+    });
+
+    await expect(
+      updatePlaceDraft(
+        actor,
+        draft.id,
+        { name: "Bad Date", recommendedOn: "2026-02-30" },
+        "draft",
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
   test("submits a complete place and records an audit event", async () => {
     const submitted = await createPlaceDraft(
       actor,
@@ -143,6 +176,7 @@ describe("place submission lifecycle", () => {
         cityId,
         description: "A place ready for administrator review.",
         name: `Submitted Place ${randomUUID()}`,
+        recommendedOn: "2026-11-02",
         sourceType: "publication",
         sourceUrl: "https://example.com/travel/story",
       },
@@ -153,7 +187,6 @@ describe("place submission lifecycle", () => {
     const [stored] = await sql<
       {
         action: string;
-        createdOn: string;
         recommendedOn: string;
         status: string;
         submitted_at: string | null;
@@ -161,7 +194,6 @@ describe("place submission lifecycle", () => {
     >`
       select p.status,
              p.submitted_at::text,
-             p.created_at::date::text as "createdOn",
              provenance.recommended_on::text as "recommendedOn",
              ae.action
         from places p
@@ -171,7 +203,7 @@ describe("place submission lifecycle", () => {
     `;
     expect(stored?.status).toBe("pending_review");
     expect(stored?.submitted_at).not.toBeNull();
-    expect(stored?.recommendedOn).toBe(stored?.createdOn);
+    expect(stored?.recommendedOn).toBe("2026-11-02");
     expect(stored?.action).toBe("place.submitted");
 
     const owned = await listOwnSubmissions(actor);

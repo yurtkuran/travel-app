@@ -160,7 +160,8 @@ Version one attaches complete provenance to the original place submission:
   other
 - Source name or “recommended by”
 - Source URL
-- Date recommended
+- Date recommended (optional; a new submission pre-fills the submitter's local
+  date, and the stored value is only what the submitter saves)
 - Optional submission notes
 
 Full provenance is visible only to the submitter and admins. This avoids

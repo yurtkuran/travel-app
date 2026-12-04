@@ -298,6 +298,12 @@ test.describe("authentication boundaries", () => {
     const placeName = `Browser Place ${taxonomySuffix}`;
     await signIn(page, user.email);
     await page.goto("/my/submissions/new");
+    const localToday = await page.evaluate(() => {
+      const today = new Date();
+      const pad = (value: number) => String(value).padStart(2, "0");
+      return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    });
+    await expect(page.getByLabel("Date recommended")).toHaveValue(localToday);
     await page.getByLabel("Place name").fill(placeName);
     await page.getByLabel("Source type").selectOption("publication");
     await page.getByLabel("Source name").fill("Browser Travel Journal");
