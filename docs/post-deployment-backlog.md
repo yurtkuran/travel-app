@@ -110,6 +110,7 @@ is satisfied.
 | DEP-001 | Plan the Node.js 26 runtime upgrade                  | Captured |
 | DEP-002 | Plan the postgres.js 4 driver upgrade                | Captured |
 | DOC-001 | Align Phase 9 documentation with shakedown progress  | Captured |
+| PLC-005 | Add a Yelp link field to the place forms             | Captured |
 
 ### QA-001 — Restore passing CI on `master`
 
@@ -288,6 +289,25 @@ Expected outcome:
 - The implementation-plan change log records work merged after 2026-11-14.
 - Workflow documents (`AGENTS.md`) match the actual branch model; a `develop`
   branch does not currently exist.
+
+### PLC-005 — Add a Yelp link field to the place forms
+
+**Classification:** Enhancement — requested during the shakedown.
+
+The place forms collect only an official website and a map listing. The admin
+UI design shows a directory/Yelp link, and the schema already supports it
+through the `directory_listing` place link type, so no migration is needed.
+
+Expected outcome:
+
+- The admin place form, user submission form, and suggest-an-edit form have an
+  optional Yelp link field, validated like the other public HTTPS links.
+- Submissions and approved proposals carry the link to the canonical place,
+  and moderation review pages show it.
+- The public place page shows the link alongside the official website and map
+  link.
+- The place model records whether the field accepts only Yelp URLs or any
+  directory or review listing.
 
 ## Backlog governance
 
