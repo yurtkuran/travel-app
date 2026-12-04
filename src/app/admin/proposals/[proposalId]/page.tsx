@@ -13,10 +13,10 @@ const fields = [
   ["City", "city"],
   ["Category", "category"],
   ["Type or cuisine", "typeLabel"],
-  ["Short summary", "shortSummary"],
   ["Description", "description"],
-  ["Street address", "streetAddress"],
-  ["Address line 2", "addressLine2"],
+  ["Address", "streetAddress"],
+  ["Address Line 2", "addressLine2"],
+  ["Address city", "addressCity"],
   ["Postal code", "postalCode"],
   ["Phone number", "phone"],
 ] as const;

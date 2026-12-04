@@ -36,7 +36,7 @@ async function createPendingPlace(label: string) {
       categoryId: seededTaxonomy.categories.restaurant,
       cityId,
       name: `${label} ${randomUUID()}`,
-      shortSummary: "A proposed public summary.",
+      description: "A proposed public description.",
       sourceName: "A Private Source",
       sourceType: "friend",
       sourceUrl: "https://example.com/private-recommendation",
@@ -100,7 +100,7 @@ describe("place moderation lifecycle", () => {
     const publicPlace = await getPublishedPlace(pending.id);
     expect(publicPlace).toMatchObject({
       id: pending.id,
-      shortSummary: "A proposed public summary.",
+      description: "A proposed public description.",
       slug: published.slug,
     });
     expect(publicPlace).not.toHaveProperty("sourceName");

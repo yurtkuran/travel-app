@@ -108,14 +108,14 @@ const optionalHttpsUrl = z
   .default("");
 
 export const placeDraftSchema = z.object({
-  addressLine2: optionalText(120, "Address line 2"),
+  addressCity: optionalText(120, "Address city"),
+  addressLine2: optionalText(120, "Address Line 2"),
   categoryId: optionalUuid("category"),
   cityId: optionalUuid("city"),
   description: optionalText(5000, "Description", false),
   name: optionalText(160, "Place name"),
   phone: optionalText(50, "Phone number"),
   postalCode: optionalText(32, "Postal code"),
-  shortSummary: optionalText(500, "Short summary", false),
   sourceName: optionalText(160, "Source name"),
   sourceType: z
     .union([z.enum(recommendationSourceTypes), z.literal("")])
@@ -123,7 +123,7 @@ export const placeDraftSchema = z.object({
     .default("")
     .transform((value) => value || undefined),
   sourceUrl: optionalHttpsUrl,
-  streetAddress: optionalText(200, "Street address"),
+  streetAddress: optionalText(200, "Address"),
   submissionNotes: optionalText(5000, "Submission notes", false),
   typeLabel: optionalText(120, "Type or cuisine"),
 });
@@ -213,11 +213,11 @@ export async function createPlaceDraft(
         name,
         city_id,
         category_id,
-        short_summary,
         description,
         type_label,
         street_address,
         address_line_2,
+        address_city,
         postal_code,
         phone,
         status,
@@ -229,11 +229,11 @@ export async function createPlaceDraft(
         ${input.name || null},
         ${input.cityId || null},
         ${input.categoryId || null},
-        ${input.shortSummary || null},
         ${input.description || null},
         ${input.typeLabel || null},
         ${input.streetAddress || null},
         ${input.addressLine2 || null},
+        ${input.addressCity || null},
         ${input.postalCode || null},
         ${input.phone || null},
         ${status},
@@ -319,11 +319,11 @@ export async function updatePlaceDraft(
          set name = ${input.name || null},
              city_id = ${input.cityId || null},
              category_id = ${input.categoryId || null},
-             short_summary = ${input.shortSummary || null},
              description = ${input.description || null},
              type_label = ${input.typeLabel || null},
              street_address = ${input.streetAddress || null},
              address_line_2 = ${input.addressLine2 || null},
+             address_city = ${input.addressCity || null},
              postal_code = ${input.postalCode || null},
              phone = ${input.phone || null},
              status = ${status},
@@ -384,6 +384,7 @@ export async function listOwnSubmissions(actor: Actor) {
 
 export interface OwnedSubmissionDetail extends SubmissionListItem {
   addressLine2: string | null;
+  addressCity: string | null;
   categoryId: string | null;
   cityId: string | null;
   description: string | null;
@@ -391,7 +392,6 @@ export interface OwnedSubmissionDetail extends SubmissionListItem {
   postalCode: string | null;
   moderationReason: string | null;
   recommendedOn: string | null;
-  shortSummary: string | null;
   sourceName: string | null;
   sourceType: string | null;
   sourceUrl: string | null;
@@ -408,11 +408,11 @@ export async function getOwnSubmission(actor: Actor, placeId: string) {
            p.name,
            p.status,
            p.updated_at::text as "updatedAt",
-           p.short_summary as "shortSummary",
            p.description,
            p.type_label as "typeLabel",
            p.street_address as "streetAddress",
            p.address_line_2 as "addressLine2",
+           p.address_city as "addressCity",
            p.postal_code as "postalCode",
            p.phone,
            p.city_id as "cityId",

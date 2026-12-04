@@ -70,7 +70,7 @@ describe("public place discovery", () => {
     await sql`
       update places
          set name = 'Needle & Compass', slug = 'needle-and-compass',
-             short_summary = 'A quiet discovery test destination.',
+             description = 'A quiet discovery test destination.',
              type_label = 'Modern restaurant'
        where id = ${publishedPlaceId}
     `;

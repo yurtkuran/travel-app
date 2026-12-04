@@ -27,7 +27,7 @@ export interface PublicPlaceCard {
   name: string;
   ratingAverage: number | null;
   reviewCount: number;
-  shortSummary: string | null;
+  descriptionExcerpt: string | null;
   slug: string;
   typeLabel: string | null;
   visitCount: number;
@@ -51,7 +51,7 @@ export async function browsePublishedPlaces(
     place.status = 'published'
     and city.is_active
     and category.is_active
-    and (${input.q} = '' or position(lower(${input.q}) in lower(concat_ws(' ', place.name, place.short_summary, place.description, city.name, city.region, city.country, category.name))) > 0)
+    and (${input.q} = '' or position(lower(${input.q}) in lower(concat_ws(' ', place.name, place.description, place.address_city, city.name, city.region, city.country, category.name))) > 0)
     and (${input.city} = '' or city.slug = ${input.city})
     and (${input.category} = '' or category.slug = ${input.category})
     and (${input.type} = '' or position(lower(${input.type}) in lower(coalesce(place.type_label, ''))) > 0)
@@ -61,7 +61,7 @@ export async function browsePublishedPlaces(
   const [items, totals] = await Promise.all([
     sql<PublicPlaceCard[]>`
       select place.id, place.name, place.slug,
-             place.short_summary as "shortSummary", place.type_label as "typeLabel",
+             left(nullif(btrim(split_part(place.description, chr(10), 1)), ''), 241) as "descriptionExcerpt", place.type_label as "typeLabel",
              city.name as "cityName", category.name as "categoryName",
              rating.average as "ratingAverage", coalesce(rating.count, 0)::integer as "reviewCount",
              cover.storage_key as "coverStorageKey", cover.alt_text as "coverAltText",

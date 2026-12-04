@@ -39,7 +39,6 @@ export default async function AdminDashboardPage() {
             Add place
           </Link>
         }
-        description="Review the repository, moderate contributions, and manage the people and taxonomy that keep TravelTrove useful."
         eyebrow="Administration"
         title="Admin dashboard"
       />

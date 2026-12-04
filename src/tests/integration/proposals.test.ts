@@ -28,18 +28,18 @@ let owner: Actor;
 const placeIds: string[] = [];
 const proposalIds: string[] = [];
 
-async function placeValues(placeId: string, summary: string) {
+async function placeValues(placeId: string, description: string) {
   const place = await getPlaceForProposal(owner, placeId);
   if (!place) throw new Error("Test place not found");
   return {
+    addressCity: place.addressCity ?? "",
     addressLine2: place.addressLine2 ?? "",
     categoryId: place.categoryId,
     cityId: place.cityId,
-    description: place.description ?? "",
+    description,
     name: place.name,
     phone: place.phone ?? "",
     postalCode: place.postalCode ?? "",
-    shortSummary: summary,
     streetAddress: place.streetAddress ?? "",
     typeLabel: place.typeLabel ?? "",
   };
@@ -88,7 +88,10 @@ describe("published place change proposals", () => {
     const proposal = await createChangeProposal(
       owner,
       placeId,
-      await placeValues(placeId, "An approved proposed summary."),
+      {
+        ...(await placeValues(placeId, "An approved proposed description.")),
+        addressCity: "Yountville",
+      },
       "Private supporting context.",
     );
     proposalIds.push(proposal.id);
@@ -100,10 +103,13 @@ describe("published place change proposals", () => {
       submitterNotes: "Private supporting context.",
     });
     await approveProposal(admin, proposal.id);
-    const [place] = await sql<{ shortSummary: string }[]>`
-      select short_summary as "shortSummary" from places where id=${placeId}
+    const [place] = await sql<{ addressCity: string; description: string }[]>`
+      select description, address_city as "addressCity" from places where id=${placeId}
     `;
-    expect(place?.shortSummary).toBe("An approved proposed summary.");
+    expect(place).toEqual({
+      addressCity: "Yountville",
+      description: "An approved proposed description.",
+    });
     expect(await getOwnProposal(owner, proposal.id)).toMatchObject({
       status: "approved",
     });
@@ -114,7 +120,7 @@ describe("published place change proposals", () => {
     const proposal = await createChangeProposal(
       owner,
       placeId,
-      await placeValues(placeId, "A rejected proposed summary."),
+      await placeValues(placeId, "A rejected proposed description."),
       "",
     );
     proposalIds.push(proposal.id);
@@ -134,7 +140,7 @@ describe("published place change proposals", () => {
     const proposal = await createChangeProposal(
       owner,
       placeId,
-      await placeValues(placeId, "A withdrawn proposed summary."),
+      await placeValues(placeId, "A withdrawn proposed description."),
       "",
     );
     proposalIds.push(proposal.id);
@@ -152,12 +158,12 @@ describe("published place change proposals", () => {
     const proposal = await createChangeProposal(
       owner,
       placeId,
-      await placeValues(placeId, "A stale proposed summary."),
+      await placeValues(placeId, "A stale proposed description."),
       "",
     );
     proposalIds.push(proposal.id);
     await sql`
-      update places set short_summary='A newer administrative edit.', updated_at=now() + interval '1 second'
+      update places set description='A newer administrative edit.', updated_at=now() + interval '1 second'
        where id=${placeId}
     `;
     expect(await getOwnProposal(owner, proposal.id)).toMatchObject({
@@ -174,7 +180,7 @@ describe("published place change proposals", () => {
     const proposal = await createChangeProposal(
       owner,
       placeId,
-      await placeValues(placeId, "A queued proposed summary."),
+      await placeValues(placeId, "A queued proposed description."),
       "",
     );
     proposalIds.push(proposal.id);

@@ -5,6 +5,7 @@ import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { createProposalAction } from "./actions";
 
 interface PlaceValues {
+  addressCity: string | null;
   addressLine2: string | null;
   categoryId: string;
   cityId: string;
@@ -13,7 +14,6 @@ interface PlaceValues {
   name: string;
   phone: string | null;
   postalCode: string | null;
-  shortSummary: string | null;
   slug: string;
   streetAddress: string | null;
   typeLabel: string | null;
@@ -108,27 +108,17 @@ export function ProposalForm({
             />
           </div>
           <div className="form-field form-grid__wide">
-            <label htmlFor="proposal-summary">Short summary</label>
-            <textarea
-              defaultValue={place.shortSummary ?? ""}
-              id="proposal-summary"
-              maxLength={500}
-              name="shortSummary"
-              rows={2}
-            />
-          </div>
-          <div className="form-field form-grid__wide">
             <label htmlFor="proposal-description">Description</label>
             <textarea
               defaultValue={place.description ?? ""}
               id="proposal-description"
               maxLength={5000}
               name="description"
-              rows={5}
+              rows={4}
             />
           </div>
-          <div className="form-field form-grid__wide">
-            <label htmlFor="proposal-street">Street address</label>
+          <div className="form-field">
+            <label htmlFor="proposal-street">Address</label>
             <input
               defaultValue={place.streetAddress ?? ""}
               id="proposal-street"
@@ -137,7 +127,23 @@ export function ProposalForm({
             />
           </div>
           <div className="form-field">
-            <label htmlFor="proposal-address-two">Address line 2</label>
+            <div className="form-field__label-row">
+              <label htmlFor="proposal-address-city">Address city</label>
+              <small id="proposal-address-city-hint">
+                Leave blank if the same as City.
+              </small>
+            </div>
+            <input
+              aria-describedby="proposal-address-city-hint"
+              autoComplete="address-level2"
+              id="proposal-address-city"
+              maxLength={120}
+              name="addressCity"
+              defaultValue={place.addressCity ?? ""}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="proposal-address-two">Address Line 2</label>
             <input
               defaultValue={place.addressLine2 ?? ""}
               id="proposal-address-two"

@@ -20,18 +20,16 @@ import {
   updateCanonicalPlace,
 } from "@/features/places/server/management";
 const input = (formData: FormData) => ({
+  addressCity: String(formData.get("addressCity") ?? ""),
   addressLine2: String(formData.get("addressLine2") ?? ""),
   categoryId: String(formData.get("categoryId") ?? ""),
   cityId: String(formData.get("cityId") ?? ""),
   description: String(formData.get("description") ?? ""),
-  latitude: String(formData.get("latitude") ?? ""),
-  longitude: String(formData.get("longitude") ?? ""),
   mapListing: String(formData.get("mapListing") ?? ""),
   name: String(formData.get("name") ?? ""),
   officialWebsite: String(formData.get("officialWebsite") ?? ""),
   phone: String(formData.get("phone") ?? ""),
   postalCode: String(formData.get("postalCode") ?? ""),
-  shortSummary: String(formData.get("shortSummary") ?? ""),
   streetAddress: String(formData.get("streetAddress") ?? ""),
   typeLabel: String(formData.get("typeLabel") ?? ""),
 });

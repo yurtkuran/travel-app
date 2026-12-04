@@ -103,10 +103,10 @@ export default async function SubmissionPage({
               <Detail label="City" value={submission.cityName} />
               <Detail label="Category" value={submission.categoryName} />
               <Detail label="Type or cuisine" value={submission.typeLabel} />
-              <Detail label="Short summary" value={submission.shortSummary} />
               <Detail label="Description" value={submission.description} />
-              <Detail label="Street address" value={submission.streetAddress} />
-              <Detail label="Address line 2" value={submission.addressLine2} />
+              <Detail label="Address" value={submission.streetAddress} />
+              <Detail label="Address Line 2" value={submission.addressLine2} />
+              <Detail label="Address city" value={submission.addressCity} />
               <Detail label="Postal code" value={submission.postalCode} />
               <Detail label="Phone number" value={submission.phone} />
             </dl>

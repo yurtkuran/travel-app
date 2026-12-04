@@ -15,6 +15,7 @@ import {
 
 function submissionInput(formData: FormData) {
   return {
+    addressCity: String(formData.get("addressCity") ?? ""),
     addressLine2: String(formData.get("addressLine2") ?? ""),
     categoryId: String(formData.get("categoryId") ?? ""),
     cityId: String(formData.get("cityId") ?? ""),
@@ -22,7 +23,6 @@ function submissionInput(formData: FormData) {
     name: String(formData.get("name") ?? ""),
     phone: String(formData.get("phone") ?? ""),
     postalCode: String(formData.get("postalCode") ?? ""),
-    shortSummary: String(formData.get("shortSummary") ?? ""),
     sourceName: String(formData.get("sourceName") ?? ""),
     sourceType: String(formData.get("sourceType") ?? ""),
     sourceUrl: String(formData.get("sourceUrl") ?? ""),

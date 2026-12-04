@@ -1,7 +1,7 @@
 # Version-One Place Contract
 
 > **Status:** Version-one product contract confirmed  
-> **Last reviewed:** 2026-11-05  
+> **Last reviewed:** 2026-12-03  
 > **Phase:** Phase 0 — Define version one
 
 This document defines what a place is in version one, which information is
@@ -61,7 +61,6 @@ not be inferred merely because “Event” is a possible category label.
 | City               |        Yes         |         Yes         | Public     | Valid city reference                       |
 | Primary category   |        Yes         |         Yes         | Public     | Valid active category reference            |
 | Slug               |     Generated      |         Yes         | Public     | Stable URL value; not entered by users     |
-| Short summary      |         No         |         No          | Public     | Plain text, up to 500 characters           |
 | Description        |         No         |         No          | Public     | Plain text, up to 5,000 characters         |
 | Type/cuisine label |         No         |         No          | Public     | Free-form descriptor, up to 120 characters |
 
@@ -76,16 +75,25 @@ or supplement it without changing the primary category.
 
 ### Address and coordinates
 
-| Field          | Required | Visibility          | Rule                                                      |
-| -------------- | :------: | ------------------- | --------------------------------------------------------- |
-| Street address |    No    | Public              | Up to 200 characters                                      |
-| Address line 2 |    No    | Public              | Suite, floor, unit, or neighborhood; up to 120 characters |
-| Postal code    |    No    | Public              | Text, not numeric; up to 32 characters                    |
-| Latitude       |    No    | Public through maps | Valid decimal latitude when supplied                      |
-| Longitude      |    No    | Public through maps | Valid decimal longitude when supplied                     |
+| Field          | Required | Visibility          | Rule                                                                      |
+| -------------- | :------: | ------------------- | ------------------------------------------------------------------------- |
+| Street address |    No    | Public              | Up to 200 characters                                                      |
+| Address line 2 |    No    | Public              | Suite, floor, unit, or neighborhood; up to 120 characters                 |
+| Address city   |    No    | Public              | Physical town or city when it differs from the city; up to 120 characters |
+| Postal code    |    No    | Public              | Text, not numeric; up to 32 characters                                    |
+| Latitude       |    No    | Public through maps | Set by geocoding, not entered by hand; valid decimal latitude             |
+| Longitude      |    No    | Public through maps | Set by geocoding, not entered by hand; valid decimal longitude            |
 
-City, region/state, and country come from the city record and are not duplicated
-on the place. Coordinates must be supplied as a valid pair. A “show map” Boolean
+The city record files a place for browsing and supplies its region/state and
+country, which are not duplicated on the place. The optional address city records
+the physical town or city when it differs from the browse city, for example a
+place filed under Napa whose address is in Yountville. When it is blank, the
+address uses the browse city. Region and country always come from the city
+record, so an address in a different state than its browse city is not supported
+in version one. Coordinates are not entered by hand: the place forms have no
+latitude or longitude inputs, and a geocoding service will supply them from the
+address (PLC-003). Saving a place keeps any stored coordinates, which must
+always form a valid pair. A “show map” Boolean
 from the legacy application is unnecessary: the interface can show a map link
 when coordinates or a suitable map URL exist.
 
@@ -214,7 +222,7 @@ moderation, aggregate-rating, or another user's private fields.
 - A draft may be saved before required fields are complete.
 - Submission requires name, city, and category.
 - Publication requires the same three fields and successful server validation.
-- Contact information, address, links, summary, description, and images remain
+- Contact information, address, links, description, and images remain
   optional.
 - An admin may reject sparse or unverifiable content as an editorial decision
   even when it passes structural validation.
@@ -246,15 +254,16 @@ retain clear state transitions, ownership, validation, diffs, and audit history.
 Version-one public search includes:
 
 - place name;
-- public summary and description;
-- city, region/state, and country;
+- public description;
+- city, address city, region/state, and country;
 - category name.
 
 Private provenance, admin notes, visit notes, unpublished proposals, and hidden
 reviews must never enter the public search index or result snippets.
 
 Public place cards should be able to display name, city, category, cover image,
-short summary, overall star average, and contributing review count. Absence of an
+an excerpt from the first paragraph of the description, overall star average,
+and contributing review count. Absence of an
 image or rating requires a deliberate empty presentation, not a fake placeholder
 value.
 
@@ -276,9 +285,13 @@ value.
 
 - Use **city**/`cities`, not the broader location terminology.
 - A place has one primary category.
-- Short summary and description are separate optional public fields.
+- A place has a single optional public description. The separate short summary
+  was removed on 2026-12-03; existing summaries were merged into the start of
+  the description.
 - Complete recommendation provenance is private to the submitter and admins;
   separately approved attribution may be public.
 - A searchable, free-form type/cuisine label is optional.
 - Each visit may include optional notes private to its owner.
 - Images are optional for submission and publication.
+- A place may record an optional address city for its physical locality; it is
+  filed and browsed under its city record, which also supplies region and country.
