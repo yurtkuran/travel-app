@@ -12,14 +12,14 @@ import {
 
 function publicAddress(place: {
   addressLine2: string | null;
-  cityLabel: string;
+  addressLocality: string;
   postalCode: string | null;
   streetAddress: string | null;
 }) {
   return [
     place.streetAddress,
     place.addressLine2,
-    place.cityLabel,
+    place.addressLocality,
     place.postalCode,
   ]
     .filter(Boolean)
@@ -30,11 +30,9 @@ function metadataDescription(place: {
   categoryName: string;
   cityLabel: string;
   description: string | null;
-  shortSummary: string | null;
 }) {
   const description =
-    place.shortSummary ??
-    place.description ??
+    place.description?.replace(/\s+/g, " ").trim() ||
     `Discover this ${place.categoryName.toLowerCase()} in ${place.cityLabel}.`;
   return description.length > 160
     ? `${description.slice(0, 157).trimEnd()}...`
@@ -98,9 +96,6 @@ export default async function PlacePage({
             {place.categoryName} · {place.cityLabel}
           </p>
           <h1>{place.name}</h1>
-          {place.shortSummary ? (
-            <p className="public-place__summary">{place.shortSummary}</p>
-          ) : null}
         </div>
         <div className="public-place__actions">
           <Link
@@ -147,10 +142,18 @@ export default async function PlacePage({
         <article>
           <p className="eyebrow">About this place</p>
           <h2>{place.typeLabel ?? place.categoryName}</h2>
-          <p>
-            {place.description ??
-              "More editorial detail will be added as this place develops in the archive."}
-          </p>
+          {place.description ? (
+            place.description
+              .split(/\n\s*\n/)
+              .map((paragraph) => paragraph.trim())
+              .filter(Boolean)
+              .map((paragraph, index) => <p key={index}>{paragraph}</p>)
+          ) : (
+            <p>
+              More editorial detail will be added as this place develops in the
+              archive.
+            </p>
+          )}
         </article>
         <aside>
           <p className="eyebrow">Details</p>

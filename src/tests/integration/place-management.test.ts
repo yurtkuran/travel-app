@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { ZodError } from "zod";
 import { getSqlClient } from "@/db/client";
@@ -9,6 +11,7 @@ import {
   setPlacePublication,
   updateCanonicalPlace,
 } from "@/features/places/server/management";
+import { browsePublishedPlaces } from "@/features/places/server/browse";
 import { getPublishedPlace } from "@/features/places/server/moderation";
 import { saveReview } from "@/features/reviews/server/reviews";
 import { createVisit } from "@/features/visits/server/visits";
@@ -24,6 +27,7 @@ let user: Actor;
 let cityId: string;
 const placeIds: string[] = [];
 const values = (name: string) => ({
+  addressCity: "",
   addressLine2: "",
   categoryId: seededTaxonomy.categories.restaurant,
   cityId,
@@ -35,7 +39,6 @@ const values = (name: string) => ({
   officialWebsite: "",
   phone: "",
   postalCode: "",
-  shortSummary: "Canonical summary.",
   streetAddress: "",
   typeLabel: "Restaurant",
 });
@@ -132,6 +135,37 @@ describe("canonical place administration", () => {
       status: "all",
     });
   });
+  test("shows and searches an address city while filing under the browse city", async () => {
+    const addressCity = `Yountville ${randomUUID()}`;
+    const place = await createCanonicalPlace(admin, {
+      ...values("Address City Place"),
+      addressCity,
+      streetAddress: "6525 Washington Street",
+    });
+    placeIds.push(place.id);
+
+    const published = await getPublishedPlace(place.id);
+    expect(published).toMatchObject({ addressCity });
+    expect(published?.addressLocality).toBe(
+      `${addressCity}, Test Region, United States`,
+    );
+    expect(published?.cityLabel).not.toContain(addressCity);
+    expect(await getManagedPlace(admin, place.id)).toMatchObject({
+      addressCity,
+      cityId,
+    });
+
+    const results = await browsePublishedPlaces({ q: addressCity });
+    expect(results.items.map((item) => item.id)).toEqual([place.id]);
+
+    await updateCanonicalPlace(admin, place.id, {
+      ...values("Address City Place"),
+      streetAddress: "6525 Washington Street",
+    });
+    const cleared = await getPublishedPlace(place.id);
+    expect(cleared?.addressCity).toBeNull();
+    expect(cleared?.addressLocality).toBe(cleared?.cityLabel);
+  });
   test("edits canonical fields and maintains a descriptive slug", async () => {
     const place = await createCanonicalPlace(admin, values("Before Edit"));
     placeIds.push(place.id);
@@ -141,7 +175,7 @@ describe("canonical place administration", () => {
       longitude: "-74.006000",
       mapListing: "https://maps.example.com/after-edit",
       officialWebsite: "https://example.com/after-edit",
-      shortSummary: "Updated summary.",
+      description: "Updated description.",
     });
     expect(await getManagedPlace(admin, place.id)).toMatchObject({
       latitude: "40.712800",
@@ -149,7 +183,7 @@ describe("canonical place administration", () => {
       mapListing: "https://maps.example.com/after-edit",
       name: "After Edit",
       officialWebsite: "https://example.com/after-edit",
-      shortSummary: "Updated summary.",
+      description: "Updated description.",
       slug: "after-edit",
     });
     expect(await getPublishedPlace(place.id)).toMatchObject({
@@ -157,6 +191,30 @@ describe("canonical place administration", () => {
       longitude: "-74.006000",
       mapListing: "https://maps.example.com/after-edit",
       officialWebsite: "https://example.com/after-edit",
+    });
+  });
+  test("keeps stored coordinates when an edit does not supply them", async () => {
+    const place = await createCanonicalPlace(admin, {
+      ...values("Pinned Place"),
+      latitude: "38.401900",
+      longitude: "-122.362000",
+    });
+    placeIds.push(place.id);
+    // Mirrors the admin form, which no longer sends coordinate fields.
+    const form: Partial<ReturnType<typeof values>> = values(
+      "Pinned Place Renamed",
+    );
+    delete form.latitude;
+    delete form.longitude;
+    await updateCanonicalPlace(
+      admin,
+      place.id,
+      form as Parameters<typeof updateCanonicalPlace>[2],
+    );
+    expect(await getManagedPlace(admin, place.id)).toMatchObject({
+      latitude: "38.401900",
+      longitude: "-122.362000",
+      name: "Pinned Place Renamed",
     });
   });
   test("validates public links and coordinate pairs", async () => {

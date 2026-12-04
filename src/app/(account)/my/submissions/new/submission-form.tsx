@@ -150,16 +150,6 @@ export function SubmissionForm({
             />
           </div>
           <div className="form-field form-grid__wide">
-            <label htmlFor="submission-summary">Short summary</label>
-            <textarea
-              id="submission-summary"
-              maxLength={500}
-              name="shortSummary"
-              rows={2}
-              defaultValue={submission?.shortSummary ?? ""}
-            />
-          </div>
-          <div className="form-field form-grid__wide">
             <label htmlFor="submission-description">Description</label>
             <textarea
               id="submission-description"
@@ -183,8 +173,8 @@ export function SubmissionForm({
           </p>
         </div>
         <div className="form-grid form-grid--two">
-          <div className="form-field form-grid__wide">
-            <label htmlFor="submission-street">Street address</label>
+          <div className="form-field">
+            <label htmlFor="submission-street">Address</label>
             <input
               autoComplete="street-address"
               id="submission-street"
@@ -194,7 +184,23 @@ export function SubmissionForm({
             />
           </div>
           <div className="form-field">
-            <label htmlFor="submission-address-two">Address line 2</label>
+            <div className="form-field__label-row">
+              <label htmlFor="submission-address-city">Address city</label>
+              <small id="submission-address-city-hint">
+                Leave blank if the same as City.
+              </small>
+            </div>
+            <input
+              aria-describedby="submission-address-city-hint"
+              autoComplete="address-level2"
+              id="submission-address-city"
+              maxLength={120}
+              name="addressCity"
+              defaultValue={submission?.addressCity ?? ""}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="submission-address-two">Address Line 2</label>
             <input
               id="submission-address-two"
               maxLength={120}

@@ -100,16 +100,16 @@ classified as blocking must be resolved before the
 [Phase 9A completion gate](implementation-plan.md#phase-9a-completion-gate)
 is satisfied.
 
-| ID      | Item                                                | Status   |
-| ------- | --------------------------------------------------- | -------- |
-| QA-001  | Restore passing CI on `master`                      | Captured |
-| PLC-001 | Preserve the submitted recommendation date          | Captured |
-| PLC-002 | Decide whether short summary and description merge  | Captured |
-| PLC-003 | Geocode place addresses into map coordinates        | Captured |
-| PLC-004 | Decide whether places may override city and region  | Captured |
-| DEP-001 | Plan the Node.js 26 runtime upgrade                 | Captured |
-| DEP-002 | Plan the postgres.js 4 driver upgrade               | Captured |
-| DOC-001 | Align Phase 9 documentation with shakedown progress | Captured |
+| ID      | Item                                                 | Status   |
+| ------- | ---------------------------------------------------- | -------- |
+| QA-001  | Restore passing CI on `master`                       | Captured |
+| PLC-001 | Preserve the submitted recommendation date           | Captured |
+| PLC-002 | Remove the short summary in favor of the description | Done     |
+| PLC-003 | Geocode place addresses into map coordinates         | Captured |
+| PLC-004 | Add an optional address city to places               | Done     |
+| DEP-001 | Plan the Node.js 26 runtime upgrade                  | Captured |
+| DEP-002 | Plan the postgres.js 4 driver upgrade                | Captured |
+| DOC-001 | Align Phase 9 documentation with shakedown progress  | Captured |
 
 ### QA-001 — Restore passing CI on `master`
 
@@ -151,16 +151,24 @@ Expected outcome:
 Before implementation, decide whether the recommendation date remains part of
 private provenance.
 
-### PLC-002 — Decide whether short summary and description merge
+### PLC-002 — Remove the short summary in favor of the description
+
+**Decision (2026-12-03):** Places use a single description field. The short
+summary is removed everywhere, and existing summaries are merged into the start
+of the description by migration `0006_remove_place_short_summary`. The
+description limit remains 5,000 characters; the migration fails rather than
+truncating if a merged description would exceed it. Public cards show an excerpt
+from the first paragraph of the description.
 
 **Classification:** Product decision — data integrity if implemented as
 currently drafted.
 
-Uncommitted admin-form work removes the **Short summary** field, merges any
-existing summary into the description, raises the description limit to 5,502
-characters, and clears `short_summary` on every administrator save. Public
-place cards display the short summary, and user submission and proposal forms
-still treat the two fields separately with a 5,000-character description limit.
+**Original finding:** uncommitted admin-form work removed the **Short summary**
+field, merged any existing summary into the description, raised the description
+limit to 5,502 characters, and cleared `short_summary` on every administrator
+save. Public place cards displayed the short summary, and user submission and
+proposal forms still treated the two fields separately with a 5,000-character
+description limit.
 
 Expected outcome:
 
@@ -181,6 +189,11 @@ Before implementation, update the confirmed decision in
 **Classification:** Enhancement — not committed scope; data integrity if
 implemented as currently drafted.
 
+**Decision (2026-12-03):** Coordinates come only from geocoding. The admin
+place form no longer has latitude and longitude inputs, and saving a place
+keeps any stored coordinates. Until geocoding ships, places without a map
+listing show no map link.
+
 Uncommitted work adds an optional Nominatim-compatible lookup that stores
 coordinates after an administrator saves a place with a street address and no
 coordinates. The same change removes the manual latitude and longitude fields
@@ -190,8 +203,9 @@ that can no longer be re-entered.
 
 Expected outcome:
 
-- Coordinates are never cleared unless a replacement source exists, and
-  administrators can enter or correct coordinates manually.
+- Coordinates are never cleared unless a replacement source exists. Manual
+  entry was removed by the decision above, so correcting a bad geocode needs
+  its own path (for example re-geocoding, or using the map listing).
 - Places published from submissions or changed through approved proposals are
   geocoded consistently, not only after an administrator save.
 - Geocoded coordinates are attributable through `updated_by` or an audit event.
@@ -202,11 +216,21 @@ Expected outcome:
 Before implementation, move this item into the implementation plan, because
 version one defers map experiences beyond outbound map links.
 
-### PLC-004 — Decide whether places may override city and region
+### PLC-004 — Add an optional address city to places
+
+**Decision (2026-12-03):** A place keeps one browse city (for example Napa) and
+may record an optional **Address city** for its physical locality (for example
+Yountville). Region and country always come from the city record; an address in
+a different state than its browse city is accepted as a version-one limitation.
+The address city appears in the public address, all three place forms, and the
+submission and proposal review pages, and is included in public search. It is
+not cleared automatically when the city changes; submitters and administrators
+see and edit it alongside the city. Migration `0007_add_place_address_city`
+adds the column.
 
 **Classification:** Product decision.
 
-The geocoding work adds `address_city` and `address_region` so a place's
+**Original finding:** the geocoding work adds `address_city` and `address_region` so a place's
 mailing locality can differ from its browse city. The place contract states that
 city, region, and country come from the city record and are not duplicated on
 the place. Approved proposals that change a place's city do not clear these

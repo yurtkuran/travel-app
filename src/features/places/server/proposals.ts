@@ -28,6 +28,8 @@ const notesSchema = z
   .transform((value) => value || null);
 const storedSnapshotSchema = z.object({
   _baselineUpdatedAt: z.string(),
+  // Snapshots created before address cities existed have no key.
+  addressCity: z.string().nullable().default(null),
   addressLine2: z.string().nullable(),
   categoryId: z.uuid(),
   cityId: z.uuid(),
@@ -35,7 +37,6 @@ const storedSnapshotSchema = z.object({
   name: z.string(),
   phone: z.string().nullable(),
   postalCode: z.string().nullable(),
-  shortSummary: z.string().nullable(),
   streetAddress: z.string().nullable(),
   typeLabel: z.string().nullable(),
 });
@@ -78,6 +79,7 @@ async function assertTaxonomy(
 
 interface CanonicalSnapshot {
   addressLine2: string | null;
+  addressCity: string | null;
   categoryId: string;
   categoryName: string;
   cityId: string;
@@ -87,7 +89,6 @@ interface CanonicalSnapshot {
   name: string;
   phone: string | null;
   postalCode: string | null;
-  shortSummary: string | null;
   slug: string;
   streetAddress: string | null;
   typeLabel: string | null;
@@ -103,8 +104,8 @@ async function canonicalPlace(
   const rows = lock
     ? await query<CanonicalSnapshot[]>`
         select p.id, p.name, p.slug, p.city_id as "cityId", p.category_id as "categoryId",
-               p.short_summary as "shortSummary", p.description, p.type_label as "typeLabel",
-               p.street_address as "streetAddress", p.address_line_2 as "addressLine2",
+               p.description, p.type_label as "typeLabel",
+               p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity",
                p.postal_code as "postalCode", p.phone, p.updated_at::text as "updatedAt",
                city.name as "cityName", category.name as "categoryName"
           from places p join cities city on city.id=p.city_id join categories category on category.id=p.category_id
@@ -112,8 +113,8 @@ async function canonicalPlace(
       `
     : await query<CanonicalSnapshot[]>`
         select p.id, p.name, p.slug, p.city_id as "cityId", p.category_id as "categoryId",
-               p.short_summary as "shortSummary", p.description, p.type_label as "typeLabel",
-               p.street_address as "streetAddress", p.address_line_2 as "addressLine2",
+               p.description, p.type_label as "typeLabel",
+               p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity",
                p.postal_code as "postalCode", p.phone, p.updated_at::text as "updatedAt",
                city.name as "cityName", category.name as "categoryName"
           from places p join cities city on city.id=p.city_id join categories category on category.id=p.category_id
@@ -124,6 +125,7 @@ async function canonicalPlace(
 
 function snapshotValues(place: CanonicalSnapshot) {
   return {
+    addressCity: place.addressCity,
     addressLine2: place.addressLine2,
     categoryId: place.categoryId,
     cityId: place.cityId,
@@ -131,7 +133,6 @@ function snapshotValues(place: CanonicalSnapshot) {
     name: place.name,
     phone: place.phone,
     postalCode: place.postalCode,
-    shortSummary: place.shortSummary,
     streetAddress: place.streetAddress,
     typeLabel: place.typeLabel,
   };
@@ -184,6 +185,7 @@ export async function createChangeProposal(
         'pending_review',
         jsonb_build_object(
           '_baselineUpdatedAt', ${snapshot._baselineUpdatedAt}::text,
+          'addressCity', ${snapshot.addressCity}::text,
           'addressLine2', ${snapshot.addressLine2}::text,
           'categoryId', ${snapshot.categoryId}::text,
           'cityId', ${snapshot.cityId}::text,
@@ -191,7 +193,6 @@ export async function createChangeProposal(
           'name', ${snapshot.name}::text,
           'phone', ${snapshot.phone}::text,
           'postalCode', ${snapshot.postalCode}::text,
-          'shortSummary', ${snapshot.shortSummary}::text,
           'streetAddress', ${snapshot.streetAddress}::text,
           'typeLabel', ${snapshot.typeLabel}::text
         ),
@@ -374,9 +375,9 @@ export async function approveProposal(actor: Actor, id: string) {
     const slug = slugify(values.name);
     await transaction`
       update places set name=${values.name}, slug=${slug}, city_id=${values.cityId},
-             category_id=${values.categoryId}, short_summary=${values.shortSummary},
+             category_id=${values.categoryId},
              description=${values.description}, type_label=${values.typeLabel},
-             street_address=${values.streetAddress}, address_line_2=${values.addressLine2},
+             street_address=${values.streetAddress}, address_line_2=${values.addressLine2}, address_city=${values.addressCity},
              postal_code=${values.postalCode}, phone=${values.phone},
              updated_by_user_id=${actor.id}, updated_at=now()
        where id=${proposal.placeId} and status='published'

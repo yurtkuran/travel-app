@@ -122,11 +122,11 @@ export async function listPendingSubmissions(
 
 export interface ModerationDetail extends ModerationListItem {
   addressLine2: string | null;
+  addressCity: string | null;
   description: string | null;
   phone: string | null;
   postalCode: string | null;
   recommendedOn: string | null;
-  shortSummary: string | null;
   sourceType: string | null;
   sourceUrl: string | null;
   streetAddress: string | null;
@@ -143,11 +143,11 @@ export async function getSubmissionForModeration(
     select p.id,
            p.name,
            p.submitted_at::text as "submittedAt",
-           p.short_summary as "shortSummary",
            p.description,
            p.type_label as "typeLabel",
            p.street_address as "streetAddress",
            p.address_line_2 as "addressLine2",
+           p.address_city as "addressCity",
            p.postal_code as "postalCode",
            p.phone,
            city.name as "cityName",
@@ -252,6 +252,9 @@ export async function rejectSubmission(
 
 export interface PublicPlaceDetail {
   addressLine2: string | null;
+  addressCity: string | null;
+  /** Address city (or the browse city), region, and country. */
+  addressLocality: string;
   categoryName: string;
   cityLabel: string;
   description: string | null;
@@ -263,7 +266,6 @@ export interface PublicPlaceDetail {
   officialWebsite: string | null;
   phone: string | null;
   postalCode: string | null;
-  shortSummary: string | null;
   slug: string;
   streetAddress: string | null;
   typeLabel: string | null;
@@ -274,11 +276,11 @@ export async function getPublishedPlace(placeId: string) {
     select p.id,
            p.name,
            p.slug,
-           p.short_summary as "shortSummary",
            p.description,
            p.type_label as "typeLabel",
            p.street_address as "streetAddress",
            p.address_line_2 as "addressLine2",
+           p.address_city as "addressCity",
            p.postal_code as "postalCode",
            p.phone,
            p.latitude::text as latitude,
@@ -286,6 +288,7 @@ export async function getPublishedPlace(placeId: string) {
            links."officialWebsite",
            links."mapListing",
            concat_ws(', ', city.name, city.region, city.country) as "cityLabel",
+           concat_ws(', ', coalesce(p.address_city, city.name), city.region, city.country) as "addressLocality",
            category.name as "categoryName"
       from places p
       join cities city on city.id = p.city_id

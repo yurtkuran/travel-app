@@ -37,11 +37,14 @@ export const places = pgTable(
     categoryId: uuid("category_id").references(() => categories.id, {
       onDelete: "restrict",
     }),
-    shortSummary: varchar("short_summary", { length: 500 }),
     description: text("description"),
     typeLabel: varchar("type_label", { length: 120 }),
     streetAddress: varchar("street_address", { length: 200 }),
     addressLine2: varchar("address_line_2", { length: 120 }),
+    // Physical locality when it differs from the browse city (e.g. a place
+    // filed under Napa whose address is in Yountville). Region and country
+    // always come from the city record.
+    addressCity: varchar("address_city", { length: 120 }),
     postalCode: varchar("postal_code", { length: 32 }),
     latitude: numeric("latitude", { precision: 9, scale: 6 }),
     longitude: numeric("longitude", { precision: 10, scale: 6 }),

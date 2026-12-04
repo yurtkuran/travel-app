@@ -85,28 +85,18 @@ export function PlaceForm({
               ))}
           </select>
         </div>
-        <div className="form-field form-field--wide">
-          <label htmlFor="place-summary">Short summary</label>
-          <textarea
-            id="place-summary"
-            maxLength={500}
-            name="shortSummary"
-            rows={3}
-            defaultValue={place?.shortSummary ?? ""}
-          />
-        </div>
-        <div className="form-field form-field--wide">
+        <div className="form-field form-grid__wide">
           <label htmlFor="place-description">Description</label>
           <textarea
             id="place-description"
             maxLength={5000}
             name="description"
-            rows={7}
+            rows={4}
             defaultValue={place?.description ?? ""}
           />
         </div>
         <div className="form-field">
-          <label htmlFor="place-address">Street address</label>
+          <label htmlFor="place-address">Address</label>
           <input
             id="place-address"
             maxLength={200}
@@ -115,7 +105,22 @@ export function PlaceForm({
           />
         </div>
         <div className="form-field">
-          <label htmlFor="place-address-two">Address line 2</label>
+          <div className="form-field__label-row">
+            <label htmlFor="place-address-city">Address city</label>
+            <small id="place-address-city-hint">
+              Leave blank if the same as City.
+            </small>
+          </div>
+          <input
+            aria-describedby="place-address-city-hint"
+            id="place-address-city"
+            maxLength={120}
+            name="addressCity"
+            defaultValue={place?.addressCity ?? ""}
+          />
+        </div>
+        <div className="form-field">
+          <label htmlFor="place-address-two">Address Line 2</label>
           <input
             id="place-address-two"
             maxLength={120}
@@ -142,31 +147,6 @@ export function PlaceForm({
           />
         </div>
         <div className="form-field">
-          <label htmlFor="place-latitude">Latitude</label>
-          <input
-            id="place-latitude"
-            max={90}
-            min={-90}
-            name="latitude"
-            step="any"
-            type="number"
-            defaultValue={place?.latitude ?? ""}
-          />
-        </div>
-        <div className="form-field">
-          <label htmlFor="place-longitude">Longitude</label>
-          <input
-            id="place-longitude"
-            max={180}
-            min={-180}
-            name="longitude"
-            step="any"
-            type="number"
-            defaultValue={place?.longitude ?? ""}
-          />
-          <small>Supply both coordinates or leave both blank.</small>
-        </div>
-        <div className="form-field">
           <label htmlFor="place-website">Official website</label>
           <input
             id="place-website"
@@ -178,8 +158,14 @@ export function PlaceForm({
           />
         </div>
         <div className="form-field">
-          <label htmlFor="place-map-listing">Map listing</label>
+          <div className="form-field__label-row">
+            <label htmlFor="place-map-listing">Map listing</label>
+            <small id="place-map-listing-hint">
+              Links must use public HTTPS URLs.
+            </small>
+          </div>
           <input
+            aria-describedby="place-map-listing-hint"
             id="place-map-listing"
             maxLength={2048}
             name="mapListing"
@@ -187,7 +173,6 @@ export function PlaceForm({
             type="url"
             defaultValue={place?.mapListing ?? ""}
           />
-          <small>Links must use public HTTPS URLs.</small>
         </div>
       </div>
       <div className="taxonomy-form__actions">

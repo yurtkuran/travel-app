@@ -70,17 +70,16 @@ export default async function EditAdminPlacePage({
             )}
           </div>
         }
-        description="Edit canonical public information, manage publication state, and keep provenance separate from public attribution."
-        eyebrow="Repository entry"
+        divider={false}
+        status={
+          <StatusBadge
+            tone={place.status === "published" ? "positive" : "warning"}
+          >
+            {place.status}
+          </StatusBadge>
+        }
         title={place.name}
       />
-      <p>
-        <StatusBadge
-          tone={place.status === "published" ? "positive" : "warning"}
-        >
-          {place.status}
-        </StatusBadge>
-      </p>
       {query.created ? (
         <FeedbackBanner>Place created and published.</FeedbackBanner>
       ) : null}
@@ -102,7 +101,7 @@ export default async function EditAdminPlacePage({
         categories={categories.items}
         cities={cities.items}
         place={place}
-        submitLabel="Save changes"
+        submitLabel="Save"
       />
       <MediaManager items={media} placeId={place.id} />
     </>

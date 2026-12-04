@@ -17,7 +17,6 @@ export default async function NewAdminPlacePage() {
     <>
       <PageHeading
         description="Create a canonical place directly with its public details, taxonomy, links, attribution, and publication state."
-        eyebrow="Repository entry"
         title="Add a place"
       />
       <PlaceForm

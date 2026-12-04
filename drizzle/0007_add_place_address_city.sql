@@ -1,0 +1,1 @@
+ALTER TABLE "places" ADD COLUMN "address_city" varchar(120);

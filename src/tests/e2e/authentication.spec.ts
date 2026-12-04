@@ -311,7 +311,7 @@ test.describe("authentication boundaries", () => {
       "Browser Travel Journal",
     );
     await page
-      .getByLabel("Short summary")
+      .getByLabel("Description", { exact: true })
       .fill("A change that has not been saved yet.");
     page.once("dialog", async (dialog) => {
       expect(dialog.message()).toContain("unsaved changes");
@@ -319,7 +319,7 @@ test.describe("authentication boundaries", () => {
     });
     await page.getByRole("link", { name: "Cancel editing" }).click();
     await expect(page).toHaveURL(/\?edit=true$/);
-    await expect(page.getByLabel("Short summary")).toHaveValue(
+    await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
       "A change that has not been saved yet.",
     );
     await page.getByLabel("City", { exact: true }).selectOption({
@@ -330,7 +330,7 @@ test.describe("authentication boundaries", () => {
       .selectOption({ label: taxonomyCategoryName });
     await page.getByLabel("Type or cuisine").fill("Browser-tested place");
     await page
-      .getByLabel("Short summary")
+      .getByLabel("Description", { exact: true })
       .fill("A place submitted through the complete browser workflow.");
     await page.getByRole("button", { name: "Submit for review" }).click();
 
@@ -470,22 +470,25 @@ test.describe("authentication boundaries", () => {
     await signIn(page, admin.email);
     await page.goto(`/admin/places/${browserSubmissionId}`);
     await page
-      .getByLabel("Short summary")
-      .fill("An administrator-updated public summary.");
+      .getByLabel("Description", { exact: true })
+      .fill("An administrator-updated public description.");
     await page.getByLabel("Phone").fill("+1 212 555 0100");
-    await page.getByLabel("Latitude").fill("40.7128");
-    await page.getByLabel("Longitude").fill("-74.0060");
+    await page.getByLabel("Address", { exact: true }).fill("1 Browser Lane");
+    await page.getByLabel("Address city").fill("Browserville");
     await page
       .getByLabel("Official website")
       .fill("https://example.com/browser-place");
     await page
       .getByLabel("Map listing")
       .fill("https://maps.example.com/browser-place");
-    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page).toHaveURL(/\?updated=true$/);
     await page.goto(publicPath);
     await expect(
-      page.getByText("An administrator-updated public summary."),
+      page.getByText("An administrator-updated public description."),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/1 Browser Lane, Browserville, New York, United States/),
     ).toBeVisible();
     await expect(page).toHaveTitle(
       new RegExp(`Browser Place ${taxonomySuffix}`),
@@ -677,7 +680,7 @@ test.describe("authentication boundaries", () => {
     expect(browserSubmissionId).toBeTruthy();
     const placeName = `Browser Place ${taxonomySuffix}`;
     const placePath = `/places/${browserSubmissionId}/browser-place-${taxonomySuffix}`;
-    const proposedSummary = `A browser-approved proposed summary ${taxonomySuffix}.`;
+    const proposedDescription = `A browser-approved proposed description ${taxonomySuffix}.`;
 
     await signIn(page, user.email);
     await page.goto(placePath);
@@ -685,7 +688,9 @@ test.describe("authentication boundaries", () => {
     await expect(
       page.getByRole("heading", { name: `Suggest an edit to ${placeName}` }),
     ).toBeVisible();
-    await page.getByLabel("Short summary").fill(proposedSummary);
+    await page
+      .getByLabel("Description", { exact: true })
+      .fill(proposedDescription);
     await page
       .getByLabel("Notes for the administrator")
       .fill("Private evidence for the proposal reviewer.");
@@ -694,7 +699,7 @@ test.describe("authentication boundaries", () => {
     await expect(page.getByRole("status")).toContainText(
       "submitted for administrative review",
     );
-    await expect(page.getByText(proposedSummary)).toBeVisible();
+    await expect(page.getByText(proposedDescription)).toBeVisible();
 
     await page.context().clearCookies();
     await signIn(page, admin.email);
@@ -709,7 +714,7 @@ test.describe("authentication boundaries", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "Approve changes" }).click();
     await expect(page).toHaveURL(/proposal=approved$/);
-    await expect(page.getByText(proposedSummary)).toBeVisible();
+    await expect(page.getByText(proposedDescription)).toBeVisible();
   });
 
   test("provisions and manages an account without exposing private activity", async ({

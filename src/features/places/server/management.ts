@@ -51,6 +51,7 @@ const managedPlaceListSchema = z.object({
 });
 export const canonicalPlaceSchema = z
   .object({
+    addressCity: optional(120),
     addressLine2: optional(120),
     categoryId: z.uuid(),
     cityId: z.uuid(),
@@ -62,7 +63,6 @@ export const canonicalPlaceSchema = z
     officialWebsite: optionalHttpsUrl,
     phone: optional(50),
     postalCode: optional(32),
-    shortSummary: optional(500),
     streetAddress: optional(200),
     typeLabel: optional(120),
   })
@@ -108,11 +108,11 @@ export interface ManagedPlace {
   name: string;
   slug: string;
   status: string;
-  shortSummary: string | null;
   description: string | null;
   typeLabel: string | null;
   streetAddress: string | null;
   addressLine2: string | null;
+  addressCity: string | null;
   postalCode: string | null;
   phone: string | null;
   latitude: string | null;
@@ -140,7 +140,7 @@ export async function listManagedPlaces(
         : sql`p.updated_at desc, p.id desc`;
   const [items, [count]] = await Promise.all([
     sql<ManagedPlace[]>`
-      select p.id, p.name, p.slug, p.status, p.city_id as "cityId", p.category_id as "categoryId", p.short_summary as "shortSummary", p.description, p.type_label as "typeLabel", p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.postal_code as "postalCode", p.phone, p.latitude::text as latitude, p.longitude::text as longitude, links."officialWebsite", links."mapListing", p.updated_at::text as "updatedAt", city.name as "cityName", category.name as "categoryName"
+      select p.id, p.name, p.slug, p.status, p.city_id as "cityId", p.category_id as "categoryId", p.description, p.type_label as "typeLabel", p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity", p.postal_code as "postalCode", p.phone, p.latitude::text as latitude, p.longitude::text as longitude, links."officialWebsite", links."mapListing", p.updated_at::text as "updatedAt", city.name as "cityName", category.name as "categoryName"
       from places p join cities city on city.id = p.city_id join categories category on category.id = p.category_id
       left join lateral (select max(url) filter (where type='official_website') as "officialWebsite", max(url) filter (where type='map_listing') as "mapListing" from place_links where place_id=p.id) links on true
       where p.status in ('published', 'unpublished')
@@ -169,7 +169,7 @@ export async function listManagedPlaces(
 export async function getManagedPlace(actor: Actor, placeId: string) {
   requireCapability(actor, "places.manageAny");
   const [place] = await getSqlClient()<ManagedPlace[]>`
-    select p.id, p.name, p.slug, p.status, p.city_id as "cityId", p.category_id as "categoryId", p.short_summary as "shortSummary", p.description, p.type_label as "typeLabel", p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.postal_code as "postalCode", p.phone, p.latitude::text as latitude, p.longitude::text as longitude, links."officialWebsite", links."mapListing", p.updated_at::text as "updatedAt", city.name as "cityName", category.name as "categoryName"
+    select p.id, p.name, p.slug, p.status, p.city_id as "cityId", p.category_id as "categoryId", p.description, p.type_label as "typeLabel", p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity", p.postal_code as "postalCode", p.phone, p.latitude::text as latitude, p.longitude::text as longitude, links."officialWebsite", links."mapListing", p.updated_at::text as "updatedAt", city.name as "cityName", category.name as "categoryName"
     from places p join cities city on city.id = p.city_id join categories category on category.id = p.category_id
     left join lateral (select max(url) filter (where type='official_website') as "officialWebsite", max(url) filter (where type='map_listing') as "mapListing" from place_links where place_id=p.id) links on true
     where p.id = ${placeId}
@@ -213,7 +213,7 @@ export async function createCanonicalPlace(
     const slug = slugify(input.name);
     const [place] = await transaction<
       { id: string }[]
-    >`insert into places (name, slug, city_id, category_id, short_summary, description, type_label, street_address, address_line_2, postal_code, latitude, longitude, phone, status, created_by_user_id, updated_by_user_id, published_by_user_id, published_at) values (${input.name}, ${slug}, ${input.cityId}, ${input.categoryId}, ${input.shortSummary}, ${input.description}, ${input.typeLabel}, ${input.streetAddress}, ${input.addressLine2}, ${input.postalCode}, ${input.latitude}, ${input.longitude}, ${input.phone}, 'published', ${actor.id}, ${actor.id}, ${actor.id}, now()) returning id`;
+    >`insert into places (name, slug, city_id, category_id, description, type_label, street_address, address_line_2, address_city, postal_code, latitude, longitude, phone, status, created_by_user_id, updated_by_user_id, published_by_user_id, published_at) values (${input.name}, ${slug}, ${input.cityId}, ${input.categoryId}, ${input.description}, ${input.typeLabel}, ${input.streetAddress}, ${input.addressLine2}, ${input.addressCity}, ${input.postalCode}, ${input.latitude}, ${input.longitude}, ${input.phone}, 'published', ${actor.id}, ${actor.id}, ${actor.id}, now()) returning id`;
     if (!place) throw new Error("Place creation did not return a record");
     await syncPrimaryLinks(transaction, place.id, input);
     await transaction`insert into audit_events (actor_type, actor_user_id, action, target_type, target_id) values ('user', ${actor.id}, 'place.created_published', 'place', ${place.id})`;
@@ -231,8 +231,12 @@ export async function updateCanonicalPlace(
   return getSqlClient().begin(async (transaction) => {
     await validateTaxonomy(transaction, input.cityId, input.categoryId);
     const slug = slugify(input.name);
+    // The admin form has no coordinate inputs; keep stored coordinates unless
+    // a caller (such as a future geocoder) supplies a replacement pair.
+    const replaceCoordinates =
+      raw.latitude !== undefined || raw.longitude !== undefined;
     const result =
-      await transaction`update places set name=${input.name}, slug=${slug}, city_id=${input.cityId}, category_id=${input.categoryId}, short_summary=${input.shortSummary}, description=${input.description}, type_label=${input.typeLabel}, street_address=${input.streetAddress}, address_line_2=${input.addressLine2}, postal_code=${input.postalCode}, latitude=${input.latitude}, longitude=${input.longitude}, phone=${input.phone}, updated_by_user_id=${actor.id}, updated_at=now() where id=${placeId} and status in ('published','unpublished')`;
+      await transaction`update places set name=${input.name}, slug=${slug}, city_id=${input.cityId}, category_id=${input.categoryId}, description=${input.description}, type_label=${input.typeLabel}, street_address=${input.streetAddress}, address_line_2=${input.addressLine2}, address_city=${input.addressCity}, postal_code=${input.postalCode}, latitude=case when ${replaceCoordinates} then ${input.latitude} else latitude end, longitude=case when ${replaceCoordinates} then ${input.longitude} else longitude end, phone=${input.phone}, updated_by_user_id=${actor.id}, updated_at=now() where id=${placeId} and status in ('published','unpublished')`;
     if (!result.count)
       throw new PlaceManagementError("Canonical place not found");
     await syncPrimaryLinks(transaction, placeId, input);
