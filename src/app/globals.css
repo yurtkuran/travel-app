@@ -2,6 +2,8 @@
 
 :root {
   color-scheme: light;
+  /* Space between a section title and the card or table beneath it. */
+  --card-heading-gap: 1rem;
   --surface: #faf9fb;
   --surface-lowest: #ffffff;
   --surface-low: #f5f3f5;
@@ -1023,6 +1025,12 @@ a.metric-card:hover .metric-card__label {
   margin-top: 2.5rem;
 }
 
+/* Every card or table sits the same distance below its section title. */
+.management-list__heading
+  + :is(.data-table-frame, .empty-state, .media-grid, .taxonomy-form) {
+  margin-top: var(--card-heading-gap);
+}
+
 .list-toolbar {
   display: flex;
   align-items: flex-end;
@@ -1730,9 +1738,7 @@ a.metric-card:hover .metric-card__label {
 }
 
 .media-manager {
-  border-top: 1px solid var(--border);
   margin-top: 3rem;
-  padding-top: 2rem;
 }
 .media-manager__count {
   margin-left: 0.25rem;
@@ -1744,9 +1750,6 @@ a.metric-card:hover .metric-card__label {
 .place-links {
   display: grid;
   gap: 1rem;
-}
-.media-manager > .place-links {
-  margin-top: 1.5rem;
 }
 .place-links__title {
   margin: 0;
