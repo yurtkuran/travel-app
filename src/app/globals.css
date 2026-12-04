@@ -1457,6 +1457,12 @@ a.metric-card:hover .metric-card__label {
   accent-color: var(--primary-container);
 }
 
+.media-manager__upload input:disabled:not([type="checkbox"]),
+.media-manager__upload .checkbox-field:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .form-field input:focus,
 .form-field select:focus,
 .form-field textarea:focus {

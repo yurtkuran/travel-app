@@ -12,6 +12,7 @@ import {
   replaceMediaAction,
   uploadMediaAction,
 } from "./actions";
+import { MediaAltFields } from "./media-alt-fields";
 
 export function MediaManager({
   items,
@@ -150,24 +151,7 @@ export function MediaManager({
             <label htmlFor="media-caption">Caption (optional)</label>
             <input id="media-caption" maxLength={500} name="caption" />
           </div>
-          <div className="form-field">
-            <div className="form-field__label-row">
-              <label htmlFor="media-alt">Alternative text</label>
-              <small id="media-alt-hint">Required unless decorative</small>
-            </div>
-            <input
-              aria-describedby="media-alt-hint"
-              id="media-alt"
-              maxLength={500}
-              name="altText"
-            />
-          </div>
-          <div className="form-field form-field--checkbox">
-            <label className="checkbox-field">
-              <input name="isDecorative" type="checkbox" />
-              This image is decorative
-            </label>
-          </div>
+          <MediaAltFields />
         </div>
         <div className="taxonomy-form__actions">
           <button className="button-primary" type="submit">
