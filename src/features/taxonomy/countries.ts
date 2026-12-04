@@ -28,9 +28,17 @@ ZA ZM ZW
   .trim()
   .split(/\s+/);
 
+export interface Country {
+  code: string;
+  name: string;
+}
+
+// Names depend on the runtime's ICU data, which differs between Node and
+// browsers. Compute them on the server only and pass them to client
+// components as props.
 const displayNames = new Intl.DisplayNames(["en"], { type: "region" });
 
-const alphabetizedCountries = isoCountryCodes
+const alphabetizedCountries: Country[] = isoCountryCodes
   .map((code) => ({
     code,
     name: displayNames.of(code) ?? code,

@@ -244,7 +244,19 @@ test.describe("authentication boundaries", () => {
     page,
   }) => {
     await signIn(page, admin.email);
+    // A hydration mismatch makes React rebuild the form, which can wipe
+    // fields the test has already filled; fail on it directly instead.
+    const hydrationErrors: string[] = [];
+    const recordHydrationError = (text: string) => {
+      if (/hydrat/i.test(text)) hydrationErrors.push(text);
+    };
+    page.on("console", (message) => {
+      if (message.type() === "error") recordHydrationError(message.text());
+    });
+    page.on("pageerror", (error) => recordHydrationError(error.message));
     await page.goto("/admin/cities");
+    await page.waitForLoadState("networkidle");
+    expect(hydrationErrors).toEqual([]);
     await page.getByLabel("City name").fill(taxonomyCityName);
     await page.getByLabel("State", { exact: true }).selectOption("New York");
     await page.getByRole("button", { name: "Add city" }).click();
