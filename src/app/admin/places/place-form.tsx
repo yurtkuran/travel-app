@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  placeProfileLinks,
+  profileInputPattern,
+} from "@/features/places/links";
 import { urlInputProps } from "@/features/places/url-input";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import type { ManagedPlace } from "@/features/places/server/management";
@@ -175,6 +179,21 @@ export function PlaceForm({
             defaultValue={place?.mapListing ?? ""}
           />
         </div>
+        {placeProfileLinks.map(({ domain, key, label, placeholder }) => (
+          <div className="form-field" key={key}>
+            <label htmlFor={`place-${key}`}>{label}</label>
+            <input
+              id={`place-${key}`}
+              maxLength={2048}
+              name={key}
+              pattern={profileInputPattern(domain)}
+              placeholder={placeholder}
+              title={`Enter a ${label} address, such as ${placeholder}`}
+              {...urlInputProps}
+              defaultValue={place?.[key] ?? ""}
+            />
+          </div>
+        ))}
       </div>
       <div className="taxonomy-form__actions">
         <button className="button-primary" type="submit">

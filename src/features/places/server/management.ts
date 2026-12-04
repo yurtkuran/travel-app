@@ -2,7 +2,14 @@ import "server-only";
 import { z } from "zod";
 import { getSqlClient } from "@/db/client";
 import { requireCapability, type Actor } from "@/features/auth/permissions";
-import { type PlaceLinkDisplay, withHttps } from "@/features/places/links";
+import {
+  isProfileUrl,
+  type PlaceLinkDisplay,
+  placeProfileLinks,
+  type PlaceProfileKey,
+  type PlaceProfileUrls,
+  withHttps,
+} from "@/features/places/links";
 import {
   listPlaceLinks,
   placeLinksSchema,
@@ -46,6 +53,31 @@ const optionalHttpsUrl = z
   )
   .optional()
   .transform((value) => value || null);
+const profileUrl = (key: PlaceProfileKey) => {
+  const { domain, label } = placeProfileLinks.find(
+    (profile) => profile.key === key,
+  )!;
+  return optionalHttpsUrl.refine(
+    (value) => !value || isProfileUrl(domain, value),
+    `Enter a ${label} address`,
+  );
+};
+
+/**
+ * Columns for a place's fixed links, read from `place_links` in a lateral
+ * join aliased `links`. Built from constants only, so it is safe to splice.
+ */
+export const primaryLinkSelect = `select max(url) filter (where type = 'official_website') as "officialWebsite", max(url) filter (where type = 'map_listing') as "mapListing", ${placeProfileLinks
+  .map(({ key }) => `max(url) filter (where type = '${key}') as "${key}"`)
+  .join(", ")} from place_links where place_id = p.id`;
+export const primaryLinkColumns = [
+  "officialWebsite",
+  "mapListing",
+  ...placeProfileLinks.map(({ key }) => key),
+]
+  .map((key) => `links."${key}"`)
+  .join(", ");
+
 const managedPlaceListSchema = z.object({
   page: z.coerce.number().int().positive().default(1).catch(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20).catch(20),
@@ -77,6 +109,11 @@ export const canonicalPlaceSchema = z
     postalCode: optional(32),
     streetAddress: optional(200),
     typeLabel: optional(120),
+    facebook: profileUrl("facebook"),
+    instagram: profileUrl("instagram"),
+    linkedin: profileUrl("linkedin"),
+    yelp: profileUrl("yelp"),
+    youtube: profileUrl("youtube"),
   })
   .refine((value) => Boolean(value.latitude) === Boolean(value.longitude), {
     message: "Latitude and longitude must be supplied together",
@@ -111,7 +148,7 @@ async function validateTaxonomy(
     throw new PlaceManagementError("Select an active city and category");
 }
 
-export interface ManagedPlace {
+export interface ManagedPlace extends PlaceProfileUrls {
   categoryId: string;
   categoryName: string;
   cityId: string;
@@ -156,9 +193,9 @@ export async function listManagedPlaces(
         : sql`p.updated_at desc, p.id desc`;
   const [items, [count]] = await Promise.all([
     sql<ManagedPlace[]>`
-      select p.id, p.name, p.slug, p.status, p.city_id as "cityId", p.category_id as "categoryId", p.description, p.type_label as "typeLabel", p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity", p.postal_code as "postalCode", p.phone, p.latitude::text as latitude, p.longitude::text as longitude, links."officialWebsite", links."mapListing", p.updated_at::text as "updatedAt", city.name as "cityName", category.name as "categoryName"
+      select p.id, p.name, p.slug, p.status, p.city_id as "cityId", p.category_id as "categoryId", p.description, p.type_label as "typeLabel", p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity", p.postal_code as "postalCode", p.phone, p.latitude::text as latitude, p.longitude::text as longitude, ${sql.unsafe(primaryLinkColumns)}, p.updated_at::text as "updatedAt", city.name as "cityName", category.name as "categoryName"
       from places p join cities city on city.id = p.city_id join categories category on category.id = p.category_id
-      left join lateral (select max(url) filter (where type='official_website') as "officialWebsite", max(url) filter (where type='map_listing') as "mapListing" from place_links where place_id=p.id) links on true
+      left join lateral (${sql.unsafe(primaryLinkSelect)}) links on true
       where p.status in ('published', 'unpublished')
         and (${input.q} = '' or position(lower(${input.q}) in lower(concat_ws(' ', p.name, city.name, category.name))) > 0)
         ${statusFilter()}
@@ -189,35 +226,37 @@ export async function getManagedPlace(
   requireCapability(actor, "places.manageAny");
   const sql = getSqlClient();
   const [place] = await sql<ManagedPlace[]>`
-    select p.id, p.name, p.slug, p.status, p.city_id as "cityId", p.category_id as "categoryId", p.description, p.type_label as "typeLabel", p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity", p.postal_code as "postalCode", p.phone, p.latitude::text as latitude, p.longitude::text as longitude, links."officialWebsite", links."mapListing", p.updated_at::text as "updatedAt", city.name as "cityName", category.name as "categoryName"
+    select p.id, p.name, p.slug, p.status, p.city_id as "cityId", p.category_id as "categoryId", p.description, p.type_label as "typeLabel", p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity", p.postal_code as "postalCode", p.phone, p.latitude::text as latitude, p.longitude::text as longitude, ${sql.unsafe(primaryLinkColumns)}, p.updated_at::text as "updatedAt", city.name as "cityName", category.name as "categoryName"
     from places p join cities city on city.id = p.city_id join categories category on category.id = p.category_id
-    left join lateral (select max(url) filter (where type='official_website') as "officialWebsite", max(url) filter (where type='map_listing') as "mapListing" from place_links where place_id=p.id) links on true
+    left join lateral (${sql.unsafe(primaryLinkSelect)}) links on true
     where p.id = ${placeId}
   `;
   if (!place) return null;
   return { ...place, links: await listPlaceLinks(sql, place.id) };
 }
 
+/** Replaces the fixed links: website, map listing, and profile pages. */
 async function syncPrimaryLinks(
   transaction: Transaction,
   placeId: string,
-  input: { mapListing: string | null; officialWebsite: string | null },
+  input: PlaceProfileUrls & {
+    mapListing: string | null;
+    officialWebsite: string | null;
+  },
 ) {
   await transaction`
-    delete from place_links
-     where place_id=${placeId}
-       and type in ('official_website', 'map_listing')
+    delete from place_links where place_id=${placeId} and type <> 'other'
   `;
-  if (input.officialWebsite) {
+  const links = [
+    { type: "official_website", url: input.officialWebsite },
+    { type: "map_listing", url: input.mapListing },
+    ...placeProfileLinks.map(({ key }) => ({ type: key, url: input[key] })),
+  ];
+  for (const [index, { type, url }] of links.entries()) {
+    if (!url) continue;
     await transaction`
       insert into place_links (place_id, type, url, display_order)
-      values (${placeId}, 'official_website', ${input.officialWebsite}, 0)
-    `;
-  }
-  if (input.mapListing) {
-    await transaction`
-      insert into place_links (place_id, type, url, display_order)
-      values (${placeId}, 'map_listing', ${input.mapListing}, 1)
+      values (${placeId}, ${type}, ${url}, ${index})
     `;
   }
 }

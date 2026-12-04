@@ -3,6 +3,7 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { placeProfileLinks } from "@/features/places/links";
 import { PlaceLinkList } from "@/features/places/place-link-list";
 import { getPublishedPlace } from "@/features/places/server/moderation";
 import { listPlaceMedia, mediaUrl } from "@/features/media/server/media";
@@ -75,6 +76,10 @@ export default async function PlacePage({
   if (!place) notFound();
   if (slug !== place.slug) redirect(`/places/${place.id}/${place.slug}`);
   const address = publicAddress(place);
+  const profiles = placeProfileLinks.flatMap(({ key, label }) => {
+    const url = place[key];
+    return url ? [{ key, label, url }] : [];
+  });
   const mapUrl =
     place.mapListing ??
     (place.latitude && place.longitude
@@ -196,6 +201,22 @@ export default async function PlacePage({
                   <a href={mapUrl} rel="noreferrer" target="_blank">
                     View on map
                   </a>
+                </dd>
+              </div>
+            ) : null}
+            {profiles.length ? (
+              <div>
+                <dt>Find it on</dt>
+                <dd>
+                  <ul className="place-profile-links">
+                    {profiles.map(({ key, label, url }) => (
+                      <li key={key}>
+                        <a href={url} rel="noreferrer" target="_blank">
+                          {label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
                 </dd>
               </div>
             ) : null}

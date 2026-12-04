@@ -221,7 +221,9 @@ export const placeLinks = pgTable(
   (table) => [
     uniqueIndex("place_links_primary_unique")
       .on(table.placeId, table.type)
-      .where(sql`${table.type} in ('official_website', 'map_listing')`),
+      // Each fixed link (website, map, Yelp, social profiles) appears at most
+      // once per place; labelled links ('other') may repeat.
+      .where(sql`${table.type} <> 'other'`),
     index("place_links_order_idx").on(table.placeId, table.displayOrder),
     index("place_links_label_idx").on(table.labelId),
     check("place_links_url_check", sql`${table.url} ~ '^https://'`),

@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { withHttps } from "@/features/places/links";
+import {
+  isProfileUrl,
+  placeProfileLinks,
+  profileInputPattern,
+  withHttps,
+} from "@/features/places/links";
+
+const domain = (key: string) =>
+  placeProfileLinks.find((profile) => profile.key === key)!.domain;
 
 describe("withHttps", () => {
   test("adds https:// to an address typed without a scheme", () => {
@@ -24,5 +32,33 @@ describe("withHttps", () => {
 
   test("leaves an empty value empty", () => {
     expect(withHttps("   ")).toBe("");
+  });
+});
+
+describe("profile links", () => {
+  test("accept the site and its subdomains only", () => {
+    expect(isProfileUrl(domain("yelp"), "https://www.yelp.com/biz/a")).toBe(
+      true,
+    );
+    expect(isProfileUrl(domain("yelp"), "https://yelp.co.uk/biz/a")).toBe(true);
+    expect(isProfileUrl(domain("facebook"), "https://m.facebook.com/a")).toBe(
+      true,
+    );
+    expect(isProfileUrl(domain("youtube"), "https://youtu.be/abc")).toBe(true);
+    expect(isProfileUrl(domain("yelp"), "https://yelp.com.example.io/a")).toBe(
+      false,
+    );
+    expect(isProfileUrl(domain("yelp"), "https://notyelp.com/a")).toBe(false);
+    expect(isProfileUrl(domain("instagram"), "not a url")).toBe(false);
+  });
+
+  test("build browser patterns that allow a missing scheme", () => {
+    for (const { domain: site, placeholder } of placeProfileLinks) {
+      // Browsers compile the pattern attribute with the v flag, anchored.
+      const pattern = new RegExp(`^(?:${profileInputPattern(site)})$`, "v");
+      expect(pattern.test(placeholder)).toBe(true);
+      expect(pattern.test(`https://${placeholder}`)).toBe(true);
+      expect(pattern.test("https://example.com/page")).toBe(false);
+    }
   });
 });
