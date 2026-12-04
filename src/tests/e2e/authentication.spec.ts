@@ -671,6 +671,7 @@ test.describe("authentication boundaries", () => {
     await page
       .getByLabel("Alternative text")
       .fill("A warm abstract travel scene");
+    await expect(page.getByLabel("This image is decorative")).toBeDisabled();
     await page.getByLabel("Caption (optional)").fill("Browser media caption");
     await page.getByRole("button", { name: "Upload", exact: true }).click();
     await expect(page).toHaveURL(/media=uploaded$/);
@@ -685,6 +686,7 @@ test.describe("authentication boundaries", () => {
       name: "browser-place-decorative.png",
     });
     await page.getByLabel("This image is decorative").check();
+    await expect(page.getByLabel("Alternative text")).toBeDisabled();
     await page.getByRole("button", { name: "Upload", exact: true }).click();
     await expect(page).toHaveURL(/media=uploaded$/);
     await expect(

@@ -128,6 +128,11 @@ export async function uploadPlaceMedia(
       "Alternative text is required unless the image is decorative",
     );
   }
+  if (metadata.isDecorative && metadata.altText) {
+    throw new MediaValidationError(
+      "A decorative image cannot have alternative text",
+    );
+  }
   const sql = getSqlClient();
   const [total] = await sql<{ count: number }[]>`
     select count(*)::integer as count from media where place_id = ${placeId}

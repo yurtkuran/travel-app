@@ -86,6 +86,15 @@ describe("place media lifecycle", () => {
         mimeType: "image/png",
       }),
     ).rejects.toBeInstanceOf(MediaValidationError);
+    await expect(
+      uploadPlaceMedia(admin, placeId, {
+        altText: "A decorative border",
+        caption: "",
+        contents: await image(100),
+        isDecorative: true,
+        mimeType: "image/png",
+      }),
+    ).rejects.toThrow("A decorative image cannot have alternative text");
   });
   test("rejects oversized, unsupported, and misleading image uploads", async () => {
     await expect(
