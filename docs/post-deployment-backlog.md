@@ -110,7 +110,7 @@ is satisfied.
 | DEP-001 | Plan the Node.js 26 runtime upgrade                  | Captured |
 | DEP-002 | Plan the postgres.js 4 driver upgrade                | Captured |
 | DOC-001 | Align Phase 9 documentation with shakedown progress  | Captured |
-| PLC-005 | Add a Yelp link field to the place forms             | Captured |
+| PLC-005 | Add a Yelp link field to the place forms             | Done     |
 
 ### QA-001 — Restore passing CI on `master`
 
@@ -308,7 +308,12 @@ Expected outcome:
 
 **Classification:** Enhancement — requested during the shakedown.
 
-The place forms collect only an official website and a map listing. The admin
+**Resolution (2026-12-04):** Generalized into labelled place links: any number
+of links (up to 20) with a label chosen from a shared list that starts with
+Yelp, plus custom labels. See
+[Links](product/place-model.md#links) in the place model.
+
+The place forms collected only an official website and a map listing. The admin
 UI design shows a directory/Yelp link, and the schema already supports it
 through the `directory_listing` place link type, so no migration is needed.
 

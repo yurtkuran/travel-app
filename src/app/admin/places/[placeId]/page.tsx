@@ -5,6 +5,7 @@ import { FormConfirmationDialog } from "@/components/ui/form-confirmation-dialog
 import { PageHeading } from "@/components/ui/page-heading";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { requireAdminSession } from "@/features/auth/server/session";
+import { listActiveLinkLabels } from "@/features/places/server/links";
 import { listPlaceMedia } from "@/features/media/server/media";
 import { getManagedPlace } from "@/features/places/server/management";
 import {
@@ -14,6 +15,7 @@ import {
 import { publicationAction, updatePlaceAction } from "../actions";
 import { PlaceForm } from "../place-form";
 import { MediaManager } from "../media-manager";
+import { PlaceLinksForm } from "../place-links-form";
 
 export default async function EditAdminPlacePage({
   params,
@@ -25,16 +27,18 @@ export default async function EditAdminPlacePage({
     updated?: string;
     publication?: string;
     media?: string;
+    links?: string;
   }>;
 }) {
   const { placeId } = await params;
   const query = await searchParams;
   const session = await requireAdminSession();
-  const [place, cities, categories, media] = await Promise.all([
+  const [place, cities, categories, media, labels] = await Promise.all([
     getManagedPlace(session.actor, placeId),
     listCities(session.actor, { pageSize: 100 }),
     listCategories(session.actor, { pageSize: 100 }),
     listPlaceMedia(placeId, "all"),
+    listActiveLinkLabels(),
   ]);
   if (!place) notFound();
   return (
@@ -96,6 +100,15 @@ export default async function EditAdminPlacePage({
       {query.media && query.media !== "invalid" ? (
         <FeedbackBanner>Image {query.media}.</FeedbackBanner>
       ) : null}
+      {query.links === "updated" ? (
+        <FeedbackBanner>Links updated.</FeedbackBanner>
+      ) : null}
+      {query.links === "invalid" ? (
+        <FeedbackBanner tone="error">
+          The links could not be saved. Give every link a label and a public
+          HTTPS URL.
+        </FeedbackBanner>
+      ) : null}
       <PlaceForm
         action={updatePlaceAction}
         categories={categories.items}
@@ -103,6 +116,7 @@ export default async function EditAdminPlacePage({
         place={place}
         submitLabel="Save"
       />
+      <PlaceLinksForm labels={labels} links={place.links} placeId={place.id} />
       <MediaManager items={media} placeId={place.id} />
     </>
   );

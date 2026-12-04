@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { PageHeading } from "@/components/ui/page-heading";
 import { requireAdminSession } from "@/features/auth/server/session";
+import { PlaceLinkList } from "@/features/places/place-link-list";
 import { getSubmissionForModeration } from "@/features/places/server/moderation";
 
 import { publishSubmissionAction } from "../actions";
@@ -77,6 +78,16 @@ export default async function AdminSubmissionPage({
             <Detail label="Address city" value={submission.addressCity} />
             <Detail label="Postal code" value={submission.postalCode} />
             <Detail label="Phone number" value={submission.phone} />
+            <div className="detail-item">
+              <dt>Links</dt>
+              <dd>
+                {submission.links.length ? (
+                  <PlaceLinkList links={submission.links} markCustomLabels />
+                ) : (
+                  "Not provided"
+                )}
+              </dd>
+            </div>
           </dl>
         </section>
         <section className="detail-panel detail-panel--private">

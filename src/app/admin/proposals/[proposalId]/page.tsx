@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { PageHeading } from "@/components/ui/page-heading";
+import { PlaceLinkList } from "@/features/places/place-link-list";
 import { requireAdminSession } from "@/features/auth/server/session";
 import { getProposalForModeration } from "@/features/places/server/proposals";
 
@@ -100,6 +101,23 @@ export default async function AdminProposalPage({
             <span>{values("proposed", key)}</span>
           </div>
         ))}
+        <div className="proposal-comparison__row">
+          <strong>Links</strong>
+          <span>
+            {proposal.current.links.length ? (
+              <PlaceLinkList links={proposal.current.links} />
+            ) : (
+              "Not provided"
+            )}
+          </span>
+          <span>
+            {proposal.proposedLinks.length ? (
+              <PlaceLinkList links={proposal.proposedLinks} markCustomLabels />
+            ) : (
+              "Not provided"
+            )}
+          </span>
+        </div>
       </div>
       {proposal.submitterNotes ? (
         <section className="detail-panel proposal-notes">

@@ -2,7 +2,13 @@ import "server-only";
 import { z } from "zod";
 import { getSqlClient } from "@/db/client";
 import { requireCapability, type Actor } from "@/features/auth/permissions";
-import { isSafePublicHttpsUrl } from "@/features/places/server/submissions";
+import { type PlaceLinkDisplay, withHttps } from "@/features/places/links";
+import {
+  listPlaceLinks,
+  placeLinksSchema,
+  replaceLabelledLinks,
+} from "@/features/places/server/links";
+import { isSafePublicHttpsUrl } from "@/features/places/server/urls";
 
 type Transaction = import("postgres").TransactionSql<Record<string, never>>;
 
@@ -28,11 +34,15 @@ const optionalCoordinate = (minimum: number, maximum: number) =>
     .transform((value) => value || null);
 const optionalHttpsUrl = z
   .string()
-  .trim()
-  .max(2048)
-  .refine(
-    (value) => value === "" || isSafePublicHttpsUrl(value),
-    "Enter a public HTTPS URL without embedded credentials",
+  .transform(withHttps)
+  .pipe(
+    z
+      .string()
+      .max(2048)
+      .refine(
+        (value) => value === "" || isSafePublicHttpsUrl(value),
+        "Enter a public HTTPS URL without embedded credentials",
+      ),
   )
   .optional()
   .transform((value) => value || null);
@@ -57,6 +67,8 @@ export const canonicalPlaceSchema = z
     cityId: z.uuid(),
     description: optional(5000),
     latitude: optionalCoordinate(-90, 90),
+    // Omitted links leave the stored labelled links unchanged.
+    links: placeLinksSchema.optional(),
     longitude: optionalCoordinate(-180, 180),
     mapListing: optionalHttpsUrl,
     name: z.string().trim().min(1).max(160),
@@ -122,6 +134,10 @@ export interface ManagedPlace {
   updatedAt: string;
 }
 
+export interface ManagedPlaceDetail extends ManagedPlace {
+  links: PlaceLinkDisplay[];
+}
+
 export async function listManagedPlaces(
   actor: Actor,
   rawInput: ManagedPlaceListInput = {},
@@ -166,15 +182,20 @@ export async function listManagedPlaces(
   };
 }
 
-export async function getManagedPlace(actor: Actor, placeId: string) {
+export async function getManagedPlace(
+  actor: Actor,
+  placeId: string,
+): Promise<ManagedPlaceDetail | null> {
   requireCapability(actor, "places.manageAny");
-  const [place] = await getSqlClient()<ManagedPlace[]>`
+  const sql = getSqlClient();
+  const [place] = await sql<ManagedPlace[]>`
     select p.id, p.name, p.slug, p.status, p.city_id as "cityId", p.category_id as "categoryId", p.description, p.type_label as "typeLabel", p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity", p.postal_code as "postalCode", p.phone, p.latitude::text as latitude, p.longitude::text as longitude, links."officialWebsite", links."mapListing", p.updated_at::text as "updatedAt", city.name as "cityName", category.name as "categoryName"
     from places p join cities city on city.id = p.city_id join categories category on category.id = p.category_id
     left join lateral (select max(url) filter (where type='official_website') as "officialWebsite", max(url) filter (where type='map_listing') as "mapListing" from place_links where place_id=p.id) links on true
     where p.id = ${placeId}
   `;
-  return place ?? null;
+  if (!place) return null;
+  return { ...place, links: await listPlaceLinks(sql, place.id) };
 }
 
 async function syncPrimaryLinks(
@@ -216,6 +237,10 @@ export async function createCanonicalPlace(
     >`insert into places (name, slug, city_id, category_id, description, type_label, street_address, address_line_2, address_city, postal_code, latitude, longitude, phone, status, created_by_user_id, updated_by_user_id, published_by_user_id, published_at) values (${input.name}, ${slug}, ${input.cityId}, ${input.categoryId}, ${input.description}, ${input.typeLabel}, ${input.streetAddress}, ${input.addressLine2}, ${input.addressCity}, ${input.postalCode}, ${input.latitude}, ${input.longitude}, ${input.phone}, 'published', ${actor.id}, ${actor.id}, ${actor.id}, now()) returning id`;
     if (!place) throw new Error("Place creation did not return a record");
     await syncPrimaryLinks(transaction, place.id, input);
+    await replaceLabelledLinks(transaction, place.id, input.links ?? [], {
+      actorId: actor.id,
+      share: true,
+    });
     await transaction`insert into audit_events (actor_type, actor_user_id, action, target_type, target_id) values ('user', ${actor.id}, 'place.created_published', 'place', ${place.id})`;
     return { id: place.id, slug };
   });
@@ -240,8 +265,37 @@ export async function updateCanonicalPlace(
     if (!result.count)
       throw new PlaceManagementError("Canonical place not found");
     await syncPrimaryLinks(transaction, placeId, input);
+    if (input.links) {
+      await replaceLabelledLinks(transaction, placeId, input.links, {
+        actorId: actor.id,
+        share: true,
+      });
+    }
     await transaction`insert into audit_events (actor_type, actor_user_id, action, target_type, target_id) values ('user', ${actor.id}, 'place.updated', 'place', ${placeId})`;
     return { id: placeId, slug };
+  });
+}
+
+/** Replaces a canonical place's labelled links, leaving its other fields alone. */
+export async function updatePlaceLinks(
+  actor: Actor,
+  placeId: string,
+  rawLinks: unknown,
+) {
+  requireCapability(actor, "places.manageAny");
+  const links = placeLinksSchema.parse(rawLinks);
+  await getSqlClient().begin(async (transaction) => {
+    // Bumping updated_at marks pending change proposals as stale, since their
+    // snapshots include the links.
+    const result =
+      await transaction`update places set updated_by_user_id=${actor.id}, updated_at=now() where id=${placeId} and status in ('published','unpublished')`;
+    if (!result.count)
+      throw new PlaceManagementError("Canonical place not found");
+    await replaceLabelledLinks(transaction, placeId, links, {
+      actorId: actor.id,
+      share: true,
+    });
+    await transaction`insert into audit_events (actor_type, actor_user_id, action, target_type, target_id) values ('user', ${actor.id}, 'place.links_updated', 'place', ${placeId})`;
   });
 }
 

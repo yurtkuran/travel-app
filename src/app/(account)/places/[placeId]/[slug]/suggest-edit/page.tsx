@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { PageHeading } from "@/components/ui/page-heading";
 import { requireCurrentSession } from "@/features/auth/server/session";
+import { listActiveLinkLabels } from "@/features/places/server/links";
 import { getPlaceForProposal } from "@/features/places/server/proposals";
 import { listSubmissionTaxonomy } from "@/features/places/server/submissions";
 
@@ -19,9 +20,10 @@ export default async function SuggestEditPage({
   const session = await requireCurrentSession(
     `/places/${placeId}/${slug}/suggest-edit`,
   );
-  const [place, taxonomy] = await Promise.all([
+  const [place, taxonomy, labels] = await Promise.all([
     getPlaceForProposal(session.actor, placeId),
     listSubmissionTaxonomy(session.actor),
+    listActiveLinkLabels(),
   ]);
   if (!place) notFound();
   if (slug !== place.slug) {
@@ -46,6 +48,7 @@ export default async function SuggestEditPage({
       <ProposalForm
         categories={taxonomy.categories}
         cities={taxonomy.cities}
+        labels={labels}
         place={place}
       />
     </>

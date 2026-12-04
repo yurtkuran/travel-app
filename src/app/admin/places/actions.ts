@@ -18,7 +18,12 @@ import {
   createCanonicalPlace,
   setPlacePublication,
   updateCanonicalPlace,
+  updatePlaceLinks,
 } from "@/features/places/server/management";
+import {
+  linksFromFormData,
+  PlaceLinkError,
+} from "@/features/places/server/links";
 const input = (formData: FormData) => ({
   addressCity: String(formData.get("addressCity") ?? ""),
   addressLine2: String(formData.get("addressLine2") ?? ""),
@@ -45,6 +50,20 @@ export async function updatePlaceAction(formData: FormData) {
   await updateCanonicalPlace(session.actor, id, input(formData));
   revalidatePath("/admin/places");
   redirect(`/admin/places/${id}?updated=true`);
+}
+export async function updatePlaceLinksAction(formData: FormData) {
+  const session = await requireAdminSession();
+  const id = String(formData.get("placeId") ?? "");
+  try {
+    await updatePlaceLinks(session.actor, id, linksFromFormData(formData));
+  } catch (error) {
+    if (error instanceof PlaceLinkError || error instanceof ZodError) {
+      redirect(`/admin/places/${id}?links=invalid`);
+    }
+    throw error;
+  }
+  revalidatePath(`/admin/places/${id}`);
+  redirect(`/admin/places/${id}?links=updated`);
 }
 export async function publicationAction(formData: FormData) {
   const session = await requireAdminSession();

@@ -4,6 +4,11 @@ import { z } from "zod";
 
 import { getSqlClient } from "@/db/client";
 import { requireCapability, type Actor } from "@/features/auth/permissions";
+import type { PlaceLinkDisplay } from "@/features/places/links";
+import {
+  listPlaceLinks,
+  shareCustomLinkLabels,
+} from "@/features/places/server/links";
 
 const moderationListSchema = z.object({
   page: z.coerce.number().int().positive().default(1).catch(1),
@@ -124,6 +129,7 @@ export interface ModerationDetail extends ModerationListItem {
   addressLine2: string | null;
   addressCity: string | null;
   description: string | null;
+  links: PlaceLinkDisplay[];
   phone: string | null;
   postalCode: string | null;
   recommendedOn: string | null;
@@ -139,7 +145,8 @@ export async function getSubmissionForModeration(
   placeId: string,
 ) {
   requireCapability(actor, "submissions.moderate");
-  const [submission] = await getSqlClient()<ModerationDetail[]>`
+  const sql = getSqlClient();
+  const [submission] = await sql<Omit<ModerationDetail, "links">[]>`
     select p.id,
            p.name,
            p.submitted_at::text as "submittedAt",
@@ -166,7 +173,8 @@ export async function getSubmissionForModeration(
      where p.id = ${placeId}
        and p.status = 'pending_review'
   `;
-  return submission ?? null;
+  if (!submission) return null;
+  return { ...submission, links: await listPlaceLinks(sql, submission.id) };
 }
 
 export async function publishSubmission(actor: Actor, placeId: string) {
@@ -210,6 +218,7 @@ export async function publishSubmission(actor: Actor, placeId: string) {
              updated_at = now()
        where id = ${placeId}
     `;
+    await shareCustomLinkLabels(transaction, placeId, actor.id);
     await transaction`
       update media set status = 'published', updated_at = now()
        where place_id = ${placeId} and status = 'draft'
@@ -260,6 +269,7 @@ export interface PublicPlaceDetail {
   description: string | null;
   id: string;
   latitude: string | null;
+  links: PlaceLinkDisplay[];
   longitude: string | null;
   mapListing: string | null;
   name: string;
@@ -271,8 +281,11 @@ export interface PublicPlaceDetail {
   typeLabel: string | null;
 }
 
-export async function getPublishedPlace(placeId: string) {
-  const [place] = await getSqlClient()<PublicPlaceDetail[]>`
+export async function getPublishedPlace(
+  placeId: string,
+): Promise<PublicPlaceDetail | null> {
+  const sql = getSqlClient();
+  const [place] = await sql<Omit<PublicPlaceDetail, "links">[]>`
     select p.id,
            p.name,
            p.slug,
@@ -302,5 +315,6 @@ export async function getPublishedPlace(placeId: string) {
      where p.id = ${placeId}
        and p.status = 'published'
   `;
-  return place ?? null;
+  if (!place) return null;
+  return { ...place, links: await listPlaceLinks(sql, place.id) };
 }

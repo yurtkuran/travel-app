@@ -3,6 +3,7 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { PlaceLinkList } from "@/features/places/place-link-list";
 import { getPublishedPlace } from "@/features/places/server/moderation";
 import { listPlaceMedia, mediaUrl } from "@/features/media/server/media";
 import {
@@ -195,6 +196,14 @@ export default async function PlacePage({
                   <a href={mapUrl} rel="noreferrer" target="_blank">
                     View on map
                   </a>
+                </dd>
+              </div>
+            ) : null}
+            {place.links.length ? (
+              <div>
+                <dt>Links</dt>
+                <dd>
+                  <PlaceLinkList links={place.links} />
                 </dd>
               </div>
             ) : null}

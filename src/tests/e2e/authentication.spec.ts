@@ -493,14 +493,56 @@ test.describe("authentication boundaries", () => {
     await page.getByLabel("Phone").fill("+1 212 555 0100");
     await page.getByLabel("Address", { exact: true }).fill("1 Browser Lane");
     await page.getByLabel("Address city").fill("Browserville");
-    await page
-      .getByLabel("Official website")
-      .fill("https://example.com/browser-place");
+    await page.getByLabel("Official website").fill("example.com/browser-place");
     await page
       .getByLabel("Map listing")
       .fill("https://maps.example.com/browser-place");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page
+      .locator("form.taxonomy-form")
+      .getByRole("button", { name: "Save", exact: true })
+      .click();
     await expect(page).toHaveURL(/\?updated=true$/);
+    const customLabel = `Label ${taxonomySuffix.slice(0, 8)}`;
+    const linkRows = page.locator(".place-links__row");
+    await page.getByRole("button", { name: "Add link" }).click();
+    await linkRows.nth(0).getByLabel("Label").selectOption("Custom…");
+    const labelDialog = page.getByRole("dialog");
+    await expect(
+      labelDialog.getByRole("heading", { name: "Add a label" }),
+    ).toBeVisible();
+    await labelDialog.getByLabel("Label").fill(customLabel);
+    await labelDialog.getByRole("button", { name: "Add label" }).click();
+    await expect(labelDialog).toBeHidden();
+    await expect(linkRows.nth(0).getByLabel("Label")).toHaveValue(/^custom:/);
+    await linkRows.nth(0).getByLabel("URL").fill("example.com/browser-article");
+    await linkRows.nth(0).getByLabel("URL").blur();
+    await expect(linkRows.nth(0).getByLabel("URL")).toHaveValue(
+      "https://example.com/browser-article",
+    );
+    await page.getByRole("button", { name: "Add link" }).click();
+    await linkRows.nth(1).getByLabel("Label").selectOption("Yelp");
+    await linkRows
+      .nth(1)
+      .getByLabel("URL")
+      .fill("https://www.yelp.com/biz/browser-place");
+    await linkRows
+      .nth(1)
+      .getByLabel("Title (optional)")
+      .fill("Browser Place on Yelp");
+    await page.getByRole("button", { name: "Move link 2 up" }).click();
+    await page
+      .locator("form.place-links-form")
+      .getByRole("button", { name: "Save", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\?links=updated$/);
+    // Saving the links leaves the place details as they were.
+    await expect(page.getByLabel("Address city")).toHaveValue("Browserville");
+    // The custom label is now offered to future links.
+    await expect(
+      linkRows.nth(1).getByLabel("Label").locator("option", {
+        hasText: customLabel,
+      }),
+    ).toHaveAttribute("value", /^id:/);
     await page.goto(publicPath);
     await expect(
       page.getByText("An administrator-updated public description."),
@@ -517,6 +559,15 @@ test.describe("authentication boundaries", () => {
     await expect(
       page.getByRole("link", { name: "View on map" }),
     ).toHaveAttribute("href", "https://maps.example.com/browser-place");
+    const publicLinks = page.locator(".place-link-list a");
+    await expect(publicLinks).toHaveText([
+      "Browser Place on Yelp",
+      customLabel,
+    ]);
+    await expect(publicLinks.nth(1)).toHaveAttribute(
+      "href",
+      "https://example.com/browser-article",
+    );
     await expect(
       page.getByRole("link", { name: "+1 212 555 0100" }),
     ).toHaveAttribute("href", "tel:+12125550100");
@@ -621,7 +672,7 @@ test.describe("authentication boundaries", () => {
       .getByLabel("Alternative text")
       .fill("A warm abstract travel scene");
     await page.getByLabel("Caption (optional)").fill("Browser media caption");
-    await page.getByRole("button", { name: "Upload image" }).click();
+    await page.getByRole("button", { name: "Upload", exact: true }).click();
     await expect(page).toHaveURL(/media=uploaded$/);
     await expect(
       page.getByRole("img", { name: "A warm abstract travel scene" }),
@@ -634,7 +685,7 @@ test.describe("authentication boundaries", () => {
       name: "browser-place-decorative.png",
     });
     await page.getByLabel("This image is decorative").check();
-    await page.getByRole("button", { name: "Upload image" }).click();
+    await page.getByRole("button", { name: "Upload", exact: true }).click();
     await expect(page).toHaveURL(/media=uploaded$/);
     await expect(
       page.getByRole("heading", { name: "Place Images 2/12" }),

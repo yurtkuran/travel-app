@@ -110,24 +110,38 @@ without changing the surrounding model.
 ### Links
 
 Links are separate ordered records rather than fixed nullable columns on
-`places`.
+`places`. A place has two kinds:
 
-Initial link types are:
+- **Primary links** — the official website and the map listing. Each has its
+  own form field, at most one of each per place, and drives the "Visit official
+  website" and "View on map" links on the public page.
+- **Labelled links** — any number of further links, up to 20 per place, such
+  as a Yelp listing, a blog post, or a video. Each has a label, an HTTPS URL, an
+  optional title of up to 160 characters, and a display order. Several links
+  may share a label. The public page shows the title, or the label and the
+  site's domain when there is no title.
 
-- Official website
-- Google Maps or equivalent map listing
-- Instagram
-- Reservation
-- Directory/review listing
-- Other
+Labels come from a shared list, initially Yelp, Blog Post, YouTube, IG Post,
+and FB Post. Choosing **Custom…** on a place form names a new label of up to 40
+characters:
 
-Each link contains a type, HTTPS URL, optional short label, and display order.
-Multiple links of the same type are allowed only when a clear label distinguishes
-them. URLs are limited to 2,048 characters and must use an allowlisted public
-scheme; `javascript:`, local-file, and embedded credential URLs are invalid.
+- An administrator's custom label joins the shared list when the links are
+  saved.
+- A contributor's custom label is stored only on their link. It joins the
+  shared list when an administrator publishes the submission or approves the
+  proposed edit. A custom label that matches a shared label, ignoring case,
+  uses the shared label.
 
-This structure supports the approved form while avoiding a schema migration for
-every future link service.
+Administrators rename or hide labels under **Administration → Link labels**.
+A hidden label is no longer offered for new links but still shows on the links
+that use it.
+
+Labelled links are not for a place's own social media profiles, which will be
+modelled separately.
+
+URLs are limited to 2,048 characters and must be public HTTPS URLs;
+`javascript:`, local-file, private-network, and embedded credential URLs are
+invalid.
 
 ## Information that is not a canonical place field
 

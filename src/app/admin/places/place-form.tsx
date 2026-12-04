@@ -1,5 +1,6 @@
 "use client";
 
+import { urlInputProps } from "@/features/places/url-input";
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import type { ManagedPlace } from "@/features/places/server/management";
 import type {
@@ -152,8 +153,8 @@ export function PlaceForm({
             id="place-website"
             maxLength={2048}
             name="officialWebsite"
-            placeholder="https://example.com"
-            type="url"
+            placeholder="www.example.com"
+            {...urlInputProps}
             defaultValue={place?.officialWebsite ?? ""}
           />
         </div>
@@ -169,8 +170,8 @@ export function PlaceForm({
             id="place-map-listing"
             maxLength={2048}
             name="mapListing"
-            placeholder="https://maps.example.com/place"
-            type="url"
+            placeholder="maps.example.com/place"
+            {...urlInputProps}
             defaultValue={place?.mapListing ?? ""}
           />
         </div>

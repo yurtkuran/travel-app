@@ -166,6 +166,34 @@ export const placeSubmissionProvenance = pgTable(
   ],
 );
 
+// Shared labels offered in the place-link dropdown ("Yelp", "Blog Post"…).
+// Administrators add labels directly; a contributor's custom label joins this
+// list only when an administrator approves the submission or proposal.
+export const linkLabels = pgTable(
+  "link_labels",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: varchar("name", { length: 40 }).notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    createdByUserId: text("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("link_labels_name_unique").on(sql`lower(${table.name})`),
+    check(
+      "link_labels_name_check",
+      sql`char_length(trim(${table.name})) between 1 and 40`,
+    ),
+  ],
+);
+
 export const placeLinks = pgTable(
   "place_links",
   {
@@ -175,7 +203,13 @@ export const placeLinks = pgTable(
       .references(() => places.id, { onDelete: "cascade" }),
     type: linkTypeEnum("type").notNull(),
     url: varchar("url", { length: 2048 }).notNull(),
+    // Labelled links (type 'other') name either a shared label or, until an
+    // administrator approves a contributor's custom label, free label text.
+    labelId: uuid("label_id").references(() => linkLabels.id, {
+      onDelete: "restrict",
+    }),
     label: varchar("label", { length: 80 }),
+    title: varchar("title", { length: 160 }),
     displayOrder: integer("display_order").default(0).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -185,14 +219,17 @@ export const placeLinks = pgTable(
       .notNull(),
   },
   (table) => [
-    uniqueIndex("place_links_identity_unique").on(
-      table.placeId,
-      table.type,
-      sql`lower(coalesce(${table.label}, ''))`,
-    ),
+    uniqueIndex("place_links_primary_unique")
+      .on(table.placeId, table.type)
+      .where(sql`${table.type} in ('official_website', 'map_listing')`),
     index("place_links_order_idx").on(table.placeId, table.displayOrder),
+    index("place_links_label_idx").on(table.labelId),
     check("place_links_url_check", sql`${table.url} ~ '^https://'`),
     check("place_links_display_order_check", sql`${table.displayOrder} >= 0`),
+    check(
+      "place_links_labelled_check",
+      sql`${table.type} <> 'other' or ${table.labelId} is not null or char_length(trim(coalesce(${table.label}, ''))) > 0`,
+    ),
   ],
 );
 
@@ -310,6 +347,10 @@ export const placesRelations = relations(places, ({ many, one }) => ({
 
 export const placeLinksRelations = relations(placeLinks, ({ one }) => ({
   place: one(places, { fields: [placeLinks.placeId], references: [places.id] }),
+  linkLabel: one(linkLabels, {
+    fields: [placeLinks.labelId],
+    references: [linkLabels.id],
+  }),
 }));
 
 export const placeSubmissionProvenanceRelations = relations(

@@ -123,9 +123,7 @@ export function MediaManager({
             </article>
           ))}
         </div>
-      ) : (
-        <p className="media-manager__empty">No images have been added.</p>
-      )}
+      ) : null}
       <form
         action={uploadMediaAction}
         className="taxonomy-form media-manager__upload"
@@ -149,6 +147,10 @@ export function MediaManager({
             />
           </div>
           <div className="form-field">
+            <label htmlFor="media-caption">Caption (optional)</label>
+            <input id="media-caption" maxLength={500} name="caption" />
+          </div>
+          <div className="form-field">
             <div className="form-field__label-row">
               <label htmlFor="media-alt">Alternative text</label>
               <small id="media-alt-hint">Required unless decorative</small>
@@ -160,10 +162,6 @@ export function MediaManager({
               name="altText"
             />
           </div>
-          <div className="form-field">
-            <label htmlFor="media-caption">Caption (optional)</label>
-            <input id="media-caption" maxLength={500} name="caption" />
-          </div>
           <div className="form-field form-field--checkbox">
             <label className="checkbox-field">
               <input name="isDecorative" type="checkbox" />
@@ -173,7 +171,7 @@ export function MediaManager({
         </div>
         <div className="taxonomy-form__actions">
           <button className="button-primary" type="submit">
-            Upload image
+            Upload
           </button>
         </div>
       </form>

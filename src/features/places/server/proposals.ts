@@ -9,6 +9,13 @@ import {
   requireOwnership,
   type Actor,
 } from "@/features/auth/permissions";
+import type { PlaceLinkDisplay, PlaceLinkValue } from "@/features/places/links";
+import {
+  describeLinks,
+  listPlaceLinks,
+  replaceLabelledLinks,
+  resolveLinkLabels,
+} from "@/features/places/server/links";
 import {
   canonicalPlaceSchema,
   type CanonicalPlaceInput,
@@ -34,6 +41,17 @@ const storedSnapshotSchema = z.object({
   categoryId: z.uuid(),
   cityId: z.uuid(),
   description: z.string().nullable(),
+  // Snapshots created before labelled links existed have no key.
+  links: z
+    .array(
+      z.object({
+        label: z.string().nullable(),
+        labelId: z.string().nullable(),
+        title: z.string().nullable(),
+        url: z.string(),
+      }),
+    )
+    .default([]),
   name: z.string(),
   phone: z.string().nullable(),
   postalCode: z.string().nullable(),
@@ -86,6 +104,7 @@ interface CanonicalSnapshot {
   cityName: string;
   description: string | null;
   id: string;
+  links: PlaceLinkDisplay[];
   name: string;
   phone: string | null;
   postalCode: string | null;
@@ -102,7 +121,7 @@ async function canonicalPlace(
 ) {
   const query = database as Transaction;
   const rows = lock
-    ? await query<CanonicalSnapshot[]>`
+    ? await query<Omit<CanonicalSnapshot, "links">[]>`
         select p.id, p.name, p.slug, p.city_id as "cityId", p.category_id as "categoryId",
                p.description, p.type_label as "typeLabel",
                p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity",
@@ -111,7 +130,7 @@ async function canonicalPlace(
           from places p join cities city on city.id=p.city_id join categories category on category.id=p.category_id
          where p.id=${placeId} and p.status='published' for update of p
       `
-    : await query<CanonicalSnapshot[]>`
+    : await query<Omit<CanonicalSnapshot, "links">[]>`
         select p.id, p.name, p.slug, p.city_id as "cityId", p.category_id as "categoryId",
                p.description, p.type_label as "typeLabel",
                p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity",
@@ -120,16 +139,29 @@ async function canonicalPlace(
           from places p join cities city on city.id=p.city_id join categories category on category.id=p.category_id
          where p.id=${placeId} and p.status='published'
       `;
-  return rows[0] ?? null;
+  const place = rows[0];
+  if (!place) return null;
+  return { ...place, links: await listPlaceLinks(query, place.id) };
 }
 
-function snapshotValues(place: CanonicalSnapshot) {
+function linkValues(links: PlaceLinkValue[]): PlaceLinkValue[] {
+  return links.map(({ label, labelId, title, url }) => ({
+    label,
+    labelId,
+    title,
+    url,
+  }));
+}
+
+/** The public fields a proposal replaces, in a stable key order. */
+function snapshotValues(place: Omit<ProposalSnapshot, "_baselineUpdatedAt">) {
   return {
     addressCity: place.addressCity,
     addressLine2: place.addressLine2,
     categoryId: place.categoryId,
     cityId: place.cityId,
     description: place.description,
+    links: linkValues(place.links),
     name: place.name,
     phone: place.phone,
     postalCode: place.postalCode,
@@ -167,14 +199,22 @@ export async function createChangeProposal(
         "You already have a pending proposal for this place",
       );
     }
-    if (JSON.stringify(snapshotValues(current)) === JSON.stringify(values)) {
+    // Omitted links keep the current links. Custom labels stay private to
+    // the proposal until an administrator approves it.
+    const links = await resolveLinkLabels(
+      transaction,
+      values.links ?? linkValues(current.links),
+      { actorId: actor.id, share: false },
+    );
+    const proposed = snapshotValues({ ...values, links });
+    if (JSON.stringify(snapshotValues(current)) === JSON.stringify(proposed)) {
       throw new ProposalError(
         "Change at least one public field before submitting",
       );
     }
     const snapshot: ProposalSnapshot = {
       _baselineUpdatedAt: current.updatedAt,
-      ...values,
+      ...proposed,
     };
     const [proposal] = await transaction<{ id: string }[]>`
       insert into place_change_proposals (
@@ -190,6 +230,7 @@ export async function createChangeProposal(
           'categoryId', ${snapshot.categoryId}::text,
           'cityId', ${snapshot.cityId}::text,
           'description', ${snapshot.description}::text,
+          'links', ${JSON.stringify(snapshot.links)}::text::jsonb,
           'name', ${snapshot.name}::text,
           'phone', ${snapshot.phone}::text,
           'postalCode', ${snapshot.postalCode}::text,
@@ -239,6 +280,7 @@ export interface ProposalDetail extends ProposalListItem {
   isStale: boolean;
   proposed: ProposalSnapshot;
   proposedCategoryName: string;
+  proposedLinks: PlaceLinkDisplay[];
   proposedCityName: string;
   proposedByUserId: string | null;
   submitterName: string | null;
@@ -282,6 +324,7 @@ async function proposalDetail(id: string) {
     isStale: current.updatedAt !== proposed._baselineUpdatedAt,
     proposed,
     proposedCategoryName: taxonomy.categoryName,
+    proposedLinks: await describeLinks(getSqlClient(), proposed.links),
     proposedCityName: taxonomy.cityName,
   };
 }
@@ -382,6 +425,10 @@ export async function approveProposal(actor: Actor, id: string) {
              updated_by_user_id=${actor.id}, updated_at=now()
        where id=${proposal.placeId} and status='published'
     `;
+    await replaceLabelledLinks(transaction, proposal.placeId, values.links, {
+      actorId: actor.id,
+      share: true,
+    });
     await transaction`
       update place_change_proposals set status='approved', decided_by_user_id=${actor.id},
              decided_at=now(), updated_at=now() where id=${id}

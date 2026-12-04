@@ -7,6 +7,7 @@ const labels: Record<string, string> = {
   admin: "Administration",
   audit: "Audit",
   categories: "Categories",
+  "link-labels": "Link labels",
   cities: "Cities",
   new: "New",
   places: "Places",
