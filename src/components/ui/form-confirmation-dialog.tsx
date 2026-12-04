@@ -44,8 +44,10 @@ function DialogActions({
 export function FormConfirmationDialog({
   action,
   cancelLabel = "Cancel",
+  children,
   confirmLabel,
   description,
+  eyebrow = "Please confirm",
   fields,
   title,
   triggerLabel,
@@ -53,8 +55,11 @@ export function FormConfirmationDialog({
 }: {
   action: (formData: FormData) => Promise<void> | void;
   cancelLabel?: string;
+  /** Extra form fields shown between the description and the actions. */
+  children?: React.ReactNode;
   confirmLabel: string;
   description: string;
+  eyebrow?: string;
   fields: Record<string, string>;
   title: string;
   triggerLabel: string;
@@ -88,9 +93,10 @@ export function FormConfirmationDialog({
           {Object.entries(fields).map(([name, value]) => (
             <input key={name} name={name} type="hidden" value={value} />
           ))}
-          <p className="eyebrow">Please confirm</p>
+          <p className="eyebrow">{eyebrow}</p>
           <h2 id={titleId}>{title}</h2>
           <p id={descriptionId}>{description}</p>
+          {children}
           <DialogActions
             cancelLabel={cancelLabel}
             close={close}

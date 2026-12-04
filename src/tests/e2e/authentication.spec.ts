@@ -627,6 +627,51 @@ test.describe("authentication boundaries", () => {
       page.getByRole("img", { name: "A warm abstract travel scene" }),
     ).toBeVisible();
 
+    // A second image brings up the reorder buttons; the cover moves right.
+    await page.getByLabel("Image", { exact: true }).setInputFiles({
+      buffer: source,
+      mimeType: "image/png",
+      name: "browser-place-decorative.png",
+    });
+    await page.getByLabel("This image is decorative").check();
+    await page.getByRole("button", { name: "Upload image" }).click();
+    await expect(page).toHaveURL(/media=uploaded$/);
+    await expect(
+      page.getByRole("heading", { name: "Place Images 2/12" }),
+    ).toBeVisible();
+    const captionedCard = page
+      .getByRole("article")
+      .filter({ hasText: "Browser media caption" });
+    await expect(
+      captionedCard.getByRole("button", { name: "Move left" }),
+    ).toBeDisabled();
+    await captionedCard.getByRole("button", { name: "Move right" }).click();
+    await expect(page).toHaveURL(/media=reordered$/);
+    await expect(
+      page
+        .getByRole("article")
+        .filter({ hasText: "Browser media caption" })
+        .getByText("Image 2", { exact: true }),
+    ).toBeVisible();
+
+    // Replacing keeps the caption and alternative text.
+    await page
+      .getByRole("article")
+      .filter({ hasText: "Browser media caption" })
+      .getByRole("button", { name: "Replace", exact: true })
+      .click();
+    const replaceDialog = page.getByRole("dialog");
+    await replaceDialog.getByLabel("New image").setInputFiles({
+      buffer: source,
+      mimeType: "image/png",
+      name: "browser-place-replacement.png",
+    });
+    await replaceDialog.getByRole("button", { name: "Replace image" }).click();
+    await expect(page).toHaveURL(/media=replaced$/);
+    await expect(
+      page.getByRole("img", { name: "A warm abstract travel scene" }),
+    ).toBeVisible();
+
     await page.context().clearCookies();
     await page.goto(publicPath);
     await expect(
