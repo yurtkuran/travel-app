@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 
+import { config as fontAwesomeConfig } from "@fortawesome/fontawesome-svg-core";
+import "@fortawesome/fontawesome-svg-core/styles.css";
 import "./globals.css";
+
+// The icon CSS is imported above, so Font Awesome must not inject it at runtime.
+fontAwesomeConfig.autoAddCss = false;
 
 export const metadata: Metadata = {
   title: {
