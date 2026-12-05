@@ -16,6 +16,8 @@
   --outline-variant: #c2c8c2;
   --primary: #183126;
   --primary-container: #2e473b;
+  /* A lighter primary tone for a save button with nothing to save. */
+  --primary-muted: #819689;
   --on-primary: #ffffff;
   --error: #ba1a1a;
   --error-container: #ffdad6;
@@ -263,6 +265,12 @@ textarea {
 
 .button-primary:hover {
   background: var(--primary);
+}
+
+/* A save or upload button looks inactive until its form has changes. */
+form[data-dirty="false"] .button-save,
+form[data-dirty="false"] .button-save:hover {
+  background: var(--primary-muted);
 }
 
 .button-secondary {

@@ -31,7 +31,7 @@ export function PlaceLinksForm({
       <PlaceLinksField
         actions={
           <div className="taxonomy-form__actions">
-            <button className="button-primary" type="submit">
+            <button className="button-primary button-save" type="submit">
               Save
             </button>
           </div>
