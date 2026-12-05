@@ -4,29 +4,134 @@
   color-scheme: light;
   /* Space between a section title and the card or table beneath it. */
   --card-heading-gap: 1rem;
-  --surface: #faf9fb;
-  --surface-lowest: #ffffff;
-  --surface-low: #f5f3f5;
-  --surface-container: #efedf0;
-  --surface-high: #e9e8ea;
-  --surface-highest: #e3e2e4;
-  --on-surface: #1b1c1e;
-  --on-surface-variant: #424844;
-  --outline: #727974;
-  --outline-variant: #c2c8c2;
-  --primary: #183126;
-  --primary-container: #2e473b;
-  /* A lighter primary tone for a save button with nothing to save. */
-  --primary-muted: #819689;
-  --on-primary: #ffffff;
-  --error: #ba1a1a;
-  --error-container: #ffdad6;
-  --on-error-container: #93000a;
-  --warning: #715c00;
-  --warning-container: #fff1b8;
-  --positive: #315f46;
-  --positive-container: #e6f2eb;
-  --shadow-ambient: 0 8px 30px -4px rgb(28 29 31 / 5%);
+
+  /*
+   * Design palette (docs/design colors.jpg): the single source of truth for
+   * colour. The four key colours come from the design; each tone scale runs
+   * from 0 (black) to 100 (white) and was generated from its key colour with
+   * Material colour utilities. Neutral-variant is a low-chroma scale on the
+   * primary hue, used for outlines and secondary text. Status colours (error,
+   * warning) sit outside the design palette. Style rules use the role
+   * variables below, never these tones or raw hex values.
+   */
+  --palette-primary: #2e473b;
+  --palette-secondary: #6e7179;
+  --palette-tertiary: #593939;
+  --palette-neutral: #1c1d1f;
+
+  --palette-primary-0: #000000;
+  --palette-primary-10: #062016;
+  --palette-primary-20: #1c352a;
+  --palette-primary-30: #334c40;
+  --palette-primary-40: #4a6457;
+  --palette-primary-50: #627d6f;
+  --palette-primary-60: #7c9788;
+  --palette-primary-70: #96b2a2;
+  --palette-primary-80: #b1cdbd;
+  --palette-primary-90: #cce9d9;
+  --palette-primary-95: #daf8e7;
+  --palette-primary-99: #f4fff6;
+  --palette-primary-100: #ffffff;
+
+  --palette-secondary-0: #000000;
+  --palette-secondary-10: #181c22;
+  --palette-secondary-20: #2d3037;
+  --palette-secondary-30: #43474e;
+  --palette-secondary-40: #5b5e66;
+  --palette-secondary-50: #74777f;
+  --palette-secondary-60: #8e9199;
+  --palette-secondary-70: #a8abb4;
+  --palette-secondary-80: #c4c6cf;
+  --palette-secondary-90: #e0e2eb;
+  --palette-secondary-95: #eef0fa;
+  --palette-secondary-99: #fdfbff;
+  --palette-secondary-100: #ffffff;
+
+  --palette-tertiary-0: #000000;
+  --palette-tertiary-10: #2e1414;
+  --palette-tertiary-20: #462829;
+  --palette-tertiary-30: #5f3e3e;
+  --palette-tertiary-40: #795555;
+  --palette-tertiary-50: #946d6d;
+  --palette-tertiary-60: #b08786;
+  --palette-tertiary-70: #cca1a0;
+  --palette-tertiary-80: #e9bbbb;
+  --palette-tertiary-90: #ffdad9;
+  --palette-tertiary-95: #ffedec;
+  --palette-tertiary-99: #fffbff;
+  --palette-tertiary-100: #ffffff;
+
+  --palette-neutral-0: #000000;
+  --palette-neutral-10: #1b1c1e;
+  --palette-neutral-20: #2f3032;
+  --palette-neutral-30: #464749;
+  --palette-neutral-40: #5e5e60;
+  --palette-neutral-50: #777779;
+  --palette-neutral-60: #919093;
+  --palette-neutral-70: #ababad;
+  --palette-neutral-80: #c7c6c8;
+  --palette-neutral-90: #e3e2e4;
+  --palette-neutral-92: #e9e8ea;
+  --palette-neutral-94: #efedf0;
+  --palette-neutral-95: #f2f0f3;
+  --palette-neutral-96: #f5f3f5;
+  --palette-neutral-98: #faf9fb;
+  --palette-neutral-99: #fdfcfe;
+  --palette-neutral-100: #ffffff;
+
+  --palette-neutral-variant-0: #000000;
+  --palette-neutral-variant-10: #171d1a;
+  --palette-neutral-variant-20: #2c322e;
+  --palette-neutral-variant-30: #424844;
+  --palette-neutral-variant-40: #5a605c;
+  --palette-neutral-variant-50: #727974;
+  --palette-neutral-variant-60: #8c928d;
+  --palette-neutral-variant-70: #a7ada8;
+  --palette-neutral-variant-80: #c2c8c3;
+  --palette-neutral-variant-90: #dee4de;
+  --palette-neutral-variant-95: #edf2ec;
+  --palette-neutral-variant-99: #f8fef8;
+  --palette-neutral-variant-100: #ffffff;
+
+  --palette-error-30: #93000a;
+  --palette-error-40: #ba1a1a;
+  --palette-error-90: #ffdad6;
+  --palette-warning-40: #715c00;
+  --palette-warning-75: #d2bd68;
+  --palette-warning-95: #fff1b8;
+
+  /* Roles: what each colour is for. */
+  --surface: var(--palette-neutral-98);
+  --surface-lowest: var(--palette-neutral-100);
+  --surface-low: var(--palette-neutral-96);
+  --surface-container: var(--palette-neutral-94);
+  --surface-high: var(--palette-neutral-92);
+  --surface-highest: var(--palette-neutral-90);
+  --on-surface: var(--palette-neutral-10);
+  --on-surface-variant: var(--palette-neutral-variant-30);
+  --outline: var(--palette-neutral-variant-50);
+  --outline-variant: var(--palette-neutral-variant-80);
+  /* Darker than the key colour; hover and focus states. */
+  --primary: var(--palette-primary-20);
+  --primary-container: var(--palette-primary);
+  /* A save button with nothing to save. */
+  --primary-muted: var(--palette-primary-60);
+  /* Selected navigation and text selection. */
+  --primary-tint: var(--palette-primary-90);
+  --on-primary-tint: var(--palette-primary-10);
+  --on-primary: var(--palette-primary-100);
+  --error: var(--palette-error-40);
+  --error-container: var(--palette-error-90);
+  --on-error-container: var(--palette-error-30);
+  --warning: var(--palette-warning-40);
+  --warning-container: var(--palette-warning-95);
+  --warning-outline: var(--palette-warning-75);
+  --positive: var(--palette-primary-40);
+  --positive-container: var(--palette-primary-95);
+  --positive-outline: var(--palette-primary-70);
+  --scrim: color-mix(in srgb, var(--palette-neutral-10) 28%, transparent);
+  --shadow-ambient: 0 8px 30px -4px
+    color-mix(in srgb, var(--palette-neutral-10) 5%, transparent);
   --page-gutter: clamp(2rem, 3.35vw, 3rem);
   --content-max: 90rem;
 
@@ -138,8 +243,8 @@ textarea {
 }
 
 ::selection {
-  background: #cce9d9;
-  color: #062016;
+  background: var(--primary-tint);
+  color: var(--on-primary-tint);
 }
 
 :focus-visible {
@@ -227,7 +332,7 @@ textarea {
 }
 
 .nav-link[aria-current="page"] {
-  background: var(--surface-container);
+  background: var(--primary-tint);
   color: var(--primary);
 }
 
@@ -807,13 +912,13 @@ a.metric-card:hover .metric-card__label {
 }
 
 .status-badge--positive {
-  border-color: #99b5a5;
+  border-color: var(--positive-outline);
   background: var(--positive-container);
   color: var(--primary);
 }
 
 .status-badge--warning {
-  border-color: #d2bd68;
+  border-color: var(--warning-outline);
   background: var(--warning-container);
   color: var(--warning);
 }
@@ -1231,7 +1336,7 @@ a.metric-card:hover .metric-card__label {
 }
 
 .detail-item dt {
-  color: var(--on-surface-variant);
+  color: var(--primary-container);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -1265,6 +1370,7 @@ a.metric-card:hover .metric-card__label {
 .public-place__header h1 {
   max-width: 55rem;
   margin: 0.75rem 0 0;
+  color: var(--primary-container);
   font-size: clamp(3rem, 5vw, 5rem);
   font-weight: 400;
   letter-spacing: -0.04em;
@@ -1280,6 +1386,7 @@ a.metric-card:hover .metric-card__label {
 
 .public-place__body h2 {
   margin: 0.75rem 0 0;
+  color: var(--primary-container);
   font-size: 2rem;
   font-weight: 500;
   letter-spacing: -0.025em;
@@ -1312,7 +1419,7 @@ a.metric-card:hover .metric-card__label {
 }
 
 .public-place__body dt {
-  color: var(--on-surface-variant);
+  color: var(--primary-container);
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -1386,6 +1493,12 @@ a.metric-card:hover .metric-card__label {
   display: grid;
   align-content: start;
   gap: 0.25rem;
+}
+
+/* Field labels carry the primary colour; checkbox option text does not. */
+.form-field label:not(.checkbox-field),
+.checkbox-fieldset legend {
+  color: var(--primary-container);
 }
 
 .form-field label {
@@ -1504,9 +1617,9 @@ a.metric-card:hover .metric-card__label {
 }
 
 .alert-success {
-  border-color: #99b5a5;
-  background: #e6f2eb;
-  color: #183126;
+  border-color: var(--positive-outline);
+  background: var(--positive-container);
+  color: var(--primary);
 }
 
 .notice-panel {
@@ -1522,13 +1635,13 @@ a.metric-card:hover .metric-card__label {
 }
 
 .feedback-banner--success {
-  border-color: #99b5a5;
+  border-color: var(--positive-outline);
   background: var(--positive-container);
   color: var(--primary);
 }
 
 .feedback-banner--warning {
-  border-color: #d2bd68;
+  border-color: var(--warning-outline);
   background: var(--warning-container);
   color: var(--warning);
 }
@@ -1568,7 +1681,7 @@ a.metric-card:hover .metric-card__label {
 }
 
 .confirmation-dialog::backdrop {
-  background: rgb(27 28 30 / 28%);
+  background: var(--scrim);
   backdrop-filter: blur(6px);
 }
 

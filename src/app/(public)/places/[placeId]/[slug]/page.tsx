@@ -146,7 +146,6 @@ export default async function PlacePage({
       ) : null}
       <div className="public-place__body">
         <article>
-          <p className="eyebrow">About this place</p>
           <h2>{place.typeLabel ?? place.categoryName}</h2>
           {place.description ? (
             place.description
