@@ -196,7 +196,7 @@ export function PlaceForm({
         ))}
       </div>
       <div className="taxonomy-form__actions">
-        <button className="button-primary" type="submit">
+        <button className="button-primary button-save" type="submit">
           {submitLabel}
         </button>
       </div>

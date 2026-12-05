@@ -10,9 +10,8 @@ import {
   deleteMediaAction,
   moveMediaAction,
   replaceMediaAction,
-  uploadMediaAction,
 } from "./actions";
-import { MediaAltFields } from "./media-alt-fields";
+import { MediaUploadForm } from "./media-upload-form";
 
 export function MediaManager({
   items,
@@ -125,40 +124,7 @@ export function MediaManager({
           ))}
         </div>
       ) : null}
-      <form
-        action={uploadMediaAction}
-        className="taxonomy-form media-manager__upload"
-      >
-        <input name="placeId" type="hidden" value={placeId} />
-        <div className="form-grid form-grid--two">
-          <div className="form-field">
-            <div className="form-field__label-row">
-              <label htmlFor="media-image">Image</label>
-              <small id="media-image-hint">
-                JPEG, PNG, or WebP up to 10 MB
-              </small>
-            </div>
-            <input
-              accept="image/jpeg,image/png,image/webp"
-              aria-describedby="media-image-hint"
-              id="media-image"
-              name="image"
-              required
-              type="file"
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="media-caption">Caption (optional)</label>
-            <input id="media-caption" maxLength={500} name="caption" />
-          </div>
-          <MediaAltFields />
-        </div>
-        <div className="taxonomy-form__actions">
-          <button className="button-primary" type="submit">
-            Upload
-          </button>
-        </div>
-      </form>
+      <MediaUploadForm placeId={placeId} />
     </section>
   );
 }

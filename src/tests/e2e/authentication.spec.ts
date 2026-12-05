@@ -487,9 +487,13 @@ test.describe("authentication boundaries", () => {
     const publicPath = `/places/${browserSubmissionId}/browser-place-${taxonomySuffix}`;
     await signIn(page, admin.email);
     await page.goto(`/admin/places/${browserSubmissionId}`);
+    // Save looks inactive until the form has changes.
+    const detailsForm = page.locator("form.taxonomy-form").first();
+    await expect(detailsForm).toHaveAttribute("data-dirty", "false");
     await page
       .getByLabel("Description", { exact: true })
       .fill("An administrator-updated public description.");
+    await expect(detailsForm).toHaveAttribute("data-dirty", "true");
     await page.getByLabel("Phone").fill("+1 212 555 0100");
     await page.getByLabel("Address", { exact: true }).fill("1 Browser Lane");
     await page.getByLabel("Address city").fill("Browserville");

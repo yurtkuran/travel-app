@@ -1,17 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const defaultMessage =
   "You have unsaved changes. Leave this page and discard them?";
 
 export function useUnsavedChanges(message = defaultMessage) {
   const dirty = useRef(false);
+  // Mirrors the ref so the form can restyle its save button.
+  const [isDirty, setIsDirty] = useState(false);
   const markDirty = useCallback(() => {
     dirty.current = true;
+    setIsDirty(true);
   }, []);
   const markClean = useCallback(() => {
     dirty.current = false;
+    setIsDirty(false);
   }, []);
 
   useEffect(() => {
@@ -65,9 +69,12 @@ export function useUnsavedChanges(message = defaultMessage) {
   }, [markClean, message]);
 
   return {
+    isDirty,
     markClean,
     markDirty,
     formProps: {
+      // Styles a `.button-save` inside the form; see globals.css.
+      "data-dirty": isDirty,
       onChangeCapture: markDirty,
       onSubmitCapture: markClean,
     },
