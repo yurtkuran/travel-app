@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { ActionMenu } from "@/components/ui/action-menu";
 import { mediaUrl } from "@/features/media/server/media";
 import type { PublicPlaceCard as Place } from "@/features/places/server/browse";
 
@@ -13,10 +14,19 @@ function cardExcerpt(text: string) {
   return `${(wordBoundary > 0 ? clipped.slice(0, wordBoundary) : clipped).trimEnd()}…`;
 }
 
-export function PublicPlaceCard({ place }: { place: Place }) {
+export function PublicPlaceCard({
+  canManage,
+  place,
+}: {
+  /** Admins edit the place directly; everyone else suggests an edit. */
+  canManage: boolean;
+  place: Place;
+}) {
+  const placePath = `/places/${place.id}/${place.slug}`;
+
   return (
     <article className="place-card">
-      <Link href={`/places/${place.id}/${place.slug}`}>
+      <Link href={placePath}>
         {place.coverStorageKey && place.coverWidth && place.coverHeight ? (
           <Image
             alt={place.coverAltText ?? ""}
@@ -52,6 +62,17 @@ export function PublicPlaceCard({ place }: { place: Place }) {
           </div>
         </div>
       </Link>
+      <ActionMenu
+        className="place-card__menu"
+        items={[
+          canManage
+            ? { href: `/admin/places/${place.id}`, label: "Edit" }
+            : { href: `${placePath}/suggest-edit`, label: "Suggest an edit" },
+          { href: `${placePath}/visits`, label: "Record a visit" },
+          { href: `${placePath}/review`, label: "Write a review" },
+        ]}
+        label={`More actions for ${place.name}`}
+      />
     </article>
   );
 }

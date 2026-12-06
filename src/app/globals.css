@@ -2034,10 +2034,14 @@ a.metric-card:hover .metric-card__label {
 }
 /* The "more" menu sits at the right, apart from the reorder buttons. */
 .media-card__menu {
-  position: relative;
   margin-left: auto;
 }
-.media-card__menu-list {
+
+/* A "more actions" button and its dropdown list (ActionMenu). */
+.action-menu {
+  position: relative;
+}
+.action-menu__list {
   position: absolute;
   z-index: 10;
   top: calc(100% + 0.25rem);
@@ -2052,22 +2056,25 @@ a.metric-card:hover .metric-card__label {
   padding: 0.375rem;
   list-style: none;
 }
-.media-card__menu-list[hidden] {
+.action-menu__list[hidden] {
   display: none;
 }
-.media-card__menu-list button {
+.action-menu__item {
+  display: block;
   width: 100%;
   border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
+  color: var(--on-surface);
   font-size: 0.875rem;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
-.media-card__menu-list button:is(:hover, :focus-visible) {
+.action-menu__item:is(:hover, :focus-visible) {
   background: var(--surface-container);
   outline: none;
 }
-.media-card__menu-list .media-card__menu-item--danger {
+.action-menu__item--danger {
   color: var(--error);
 }
 .media-details-form {
@@ -2258,7 +2265,8 @@ a.metric-card:hover .metric-card__label {
 }
 
 .place-card {
-  overflow: hidden;
+  position: relative;
+  container-type: inline-size;
   border: 1px solid var(--outline-variant);
   background: var(--surface-lowest);
   box-shadow: var(--shadow-ambient);
@@ -2283,6 +2291,17 @@ a.metric-card:hover .metric-card__label {
   aspect-ratio: 4 / 3;
   background: var(--surface-container);
   object-fit: cover;
+}
+
+/* The "more actions" menu sits beside the eyebrow and title, just below the
+   4:3 image (75% of the card's width). The title leaves room for it. */
+.place-card__menu {
+  position: absolute;
+  top: calc(75cqi + 1rem);
+  right: 1rem;
+}
+.place-card__body > :is(.eyebrow, h2) {
+  padding-right: 2.5rem;
 }
 
 .place-card__image--empty {

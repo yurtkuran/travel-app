@@ -874,6 +874,35 @@ test.describe("authentication boundaries", () => {
     const ownerCard = page.getByRole("article").filter({ hasText: placeName });
     await expect(ownerCard).toContainText("Your visits · 1");
     await expect(ownerCard).not.toContainText("private browser visit snapshot");
+
+    // The card's menu offers a suggested edit to users and an edit to admins.
+    const cardMenu = `More actions for ${placeName}`;
+    await ownerCard.getByRole("button", { name: cardMenu }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Suggest an edit",
+      "Record a visit",
+      "Write a review",
+    ]);
+    await page.getByRole("menuitem", { name: "Record a visit" }).click();
+    await expect(page).toHaveURL(
+      `/places/${browserSubmissionId}/browser-place-${taxonomySuffix}/visits`,
+    );
+
+    await page.context().clearCookies();
+    await signIn(page, admin.email);
+    await page.goto(`/places?q=${encodeURIComponent(placeName)}`);
+    await page
+      .getByRole("article")
+      .filter({ hasText: placeName })
+      .getByRole("button", { name: cardMenu })
+      .click();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Edit",
+      "Record a visit",
+      "Write a review",
+    ]);
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await expect(page).toHaveURL(`/admin/places/${browserSubmissionId}`);
   });
 
   test("submits and approves a published-place change proposal", async ({
