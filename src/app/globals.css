@@ -176,6 +176,9 @@
   font-weight: 700;
   margin-bottom: 1rem;
 }
+.visit-edit .stacked-form {
+  margin-top: 0;
+}
 .review-editor {
   max-width: 48rem;
   margin-top: 2rem;
@@ -1407,6 +1410,10 @@ a.metric-card:hover .metric-card__label {
   padding-block: 1.5rem;
 }
 
+.public-place__body aside > .eyebrow {
+  font-size: 0.9375rem;
+}
+
 .public-place__body dl {
   display: grid;
   gap: 1rem;
@@ -1506,6 +1513,32 @@ a.metric-card:hover .metric-card__label {
   font-weight: 600;
 }
 
+/* The visit and review forms wrap each control in its label; the label text
+   matches .form-field labels and the control keeps the body text style. */
+.stacked-form {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.stacked-form label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--primary-container);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.stacked-form :is(input, select, textarea) {
+  color: var(--on-surface);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.stacked-form > button {
+  justify-self: start;
+}
+
 /* A label with a short hint on the same line, so the hint does not add
    height beneath the input and unbalance the neighbouring column. */
 .form-field__label-row {
@@ -1523,7 +1556,10 @@ a.metric-card:hover .metric-card__label {
 
 .form-field input,
 .form-field select,
-.form-field textarea {
+.form-field textarea,
+.stacked-form input,
+.stacked-form select,
+.stacked-form textarea {
   width: 100%;
   min-height: 3rem;
   border: 1px solid var(--outline-variant);
@@ -1532,7 +1568,8 @@ a.metric-card:hover .metric-card__label {
   padding: 0.75rem 1rem;
 }
 
-.form-field select:not([multiple]) {
+.form-field select:not([multiple]),
+.stacked-form select:not([multiple]) {
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5 7.5 5 5 5-5' stroke='%231b1c1e' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -2329,7 +2366,8 @@ a.metric-card:hover .metric-card__label {
 }
 
 @media (forced-colors: active) {
-  .form-field select:not([multiple]) {
+  .form-field select:not([multiple]),
+  .stacked-form select:not([multiple]) {
     appearance: auto;
     background-image: none;
     padding-right: 1rem;
