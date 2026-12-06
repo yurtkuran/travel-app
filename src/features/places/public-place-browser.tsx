@@ -5,6 +5,7 @@ import {
   listPublicCategories,
   listPublicCities,
 } from "@/features/places/server/browse";
+import { hasCapability } from "@/features/auth/permissions";
 import { getCurrentSession } from "@/features/auth/server/session";
 
 export type PublicBrowseSearchParams = Record<
@@ -62,6 +63,11 @@ export async function PublicPlaceBrowser({
         pathname={pathname}
       />
       <PublicPlaceResults
+        canManage={
+          session
+            ? hasCapability(session.actor.role, "places.manageAny")
+            : false
+        }
         items={result.items}
         page={result.page}
         pageSize={result.pageSize}

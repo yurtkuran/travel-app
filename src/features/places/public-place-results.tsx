@@ -5,6 +5,7 @@ import type { PublicPlaceCard as Place } from "@/features/places/server/browse";
 import { PublicPlaceCard } from "./public-place-card";
 
 export function PublicPlaceResults({
+  canManage,
   items,
   page,
   pageSize,
@@ -12,6 +13,8 @@ export function PublicPlaceResults({
   query,
   total,
 }: {
+  /** Whether the viewer can edit places directly, rather than suggest edits. */
+  canManage: boolean;
   items: Place[];
   page: number;
   pageSize: number;
@@ -34,7 +37,7 @@ export function PublicPlaceResults({
       </p>
       <div className="place-card-grid">
         {items.map((place) => (
-          <PublicPlaceCard key={place.id} place={place} />
+          <PublicPlaceCard canManage={canManage} key={place.id} place={place} />
         ))}
       </div>
       <Pagination

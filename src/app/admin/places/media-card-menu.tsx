@@ -1,9 +1,8 @@
 "use client";
 
-import { faEllipsisVertical } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
+import { ActionMenu } from "@/components/ui/action-menu";
 import { FormConfirmationDialog } from "@/components/ui/form-confirmation-dialog";
 import type { MediaItem } from "@/features/media/server/media";
 
@@ -15,12 +14,6 @@ import {
 import { MediaAltFields } from "./media-alt-fields";
 
 type Dialog = "edit" | "remove" | "replace";
-
-const menuItems: { dialog: Dialog; label: string }[] = [
-  { dialog: "edit", label: "Edit details" },
-  { dialog: "replace", label: "Replace image" },
-  { dialog: "remove", label: "Remove image" },
-];
 
 /**
  * The less frequent image actions, kept in a "more" menu so the card shows
@@ -36,98 +29,37 @@ export function MediaCardMenu({
   name: string;
   placeId: string;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   // Remounts the edit fields each time, so a cancelled edit is discarded.
   const [editKey, setEditKey] = useState(0);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLUListElement>(null);
   const fields = { mediaId: item.id, placeId };
 
-  const menuButtons = () =>
-    Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-    );
-
-  useEffect(() => {
-    if (!isOpen) return;
-    menuButtons()[0]?.focus();
-    const closeOnOutside = (event: PointerEvent) => {
-      if (!wrapperRef.current?.contains(event.target as Node)) setIsOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutside);
-    return () => document.removeEventListener("pointerdown", closeOnOutside);
-  }, [isOpen]);
-
-  const onMenuKeyDown = (event: React.KeyboardEvent) => {
-    const buttons = menuButtons();
-    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const focusAt = (next: number) =>
-      buttons[(next + buttons.length) % buttons.length]?.focus();
-    if (event.key === "ArrowDown") focusAt(index + 1);
-    else if (event.key === "ArrowUp") focusAt(index - 1);
-    else if (event.key === "Home") focusAt(0);
-    else if (event.key === "End") focusAt(buttons.length - 1);
-    else if (event.key === "Escape" || event.key === "Tab") {
-      setIsOpen(false);
-      if (event.key === "Escape") buttonRef.current?.focus();
-      if (event.key === "Tab") return;
-    } else return;
-    event.preventDefault();
-  };
-
   const openDialog = (next: Dialog) => {
-    setIsOpen(false);
     if (next === "edit") setEditKey((key) => key + 1);
     setDialog(next);
   };
 
+  // Focus goes back to the menu button once a dialog closes.
   const closeDialog = () => {
     setDialog(null);
-    buttonRef.current?.focus();
+    wrapperRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
   };
 
   return (
     <div className="media-card__menu" ref={wrapperRef}>
-      <button
-        aria-controls={`media-menu-${item.id}`}
-        aria-expanded={isOpen}
-        aria-haspopup="menu"
-        aria-label={`More actions for ${name}`}
-        className="button-secondary button-icon"
-        onClick={() => setIsOpen((open) => !open)}
-        ref={buttonRef}
-        title="More actions"
-        type="button"
-      >
-        <FontAwesomeIcon icon={faEllipsisVertical} />
-      </button>
-      <ul
-        aria-label={`Actions for ${name}`}
-        className="media-card__menu-list"
-        hidden={!isOpen}
-        id={`media-menu-${item.id}`}
-        onKeyDown={onMenuKeyDown}
-        ref={menuRef}
-        role="menu"
-      >
-        {menuItems.map(({ dialog: target, label }) => (
-          <li key={target} role="none">
-            <button
-              className={
-                target === "remove" ? "media-card__menu-item--danger" : ""
-              }
-              onClick={() => openDialog(target)}
-              role="menuitem"
-              tabIndex={-1}
-              type="button"
-            >
-              {label}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <ActionMenu
+        items={[
+          { label: "Edit details", onSelect: () => openDialog("edit") },
+          { label: "Replace image", onSelect: () => openDialog("replace") },
+          {
+            label: "Remove image",
+            onSelect: () => openDialog("remove"),
+            tone: "danger",
+          },
+        ]}
+        label={`More actions for ${name}`}
+      />
       <FormConfirmationDialog
         action={updateMediaDetailsAction}
         confirmLabel="Save details"
