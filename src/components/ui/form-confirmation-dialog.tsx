@@ -49,6 +49,8 @@ export function FormConfirmationDialog({
   description,
   eyebrow = "Please confirm",
   fields,
+  onClose,
+  open,
   title,
   triggerLabel,
   variant = "danger",
@@ -61,8 +63,16 @@ export function FormConfirmationDialog({
   description: string;
   eyebrow?: string;
   fields: Record<string, string>;
+  /** Called when the dialog closes, for a dialog opened with `open`. */
+  onClose?: () => void;
+  /**
+   * Opens the dialog from elsewhere, such as a menu, instead of from its own
+   * trigger button; the trigger is then not shown.
+   */
+  open?: boolean;
   title: string;
-  triggerLabel: string;
+  /** The trigger button's text, when `open` is not given. */
+  triggerLabel?: string;
   variant?: "danger" | "secondary";
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -70,16 +80,28 @@ export function FormConfirmationDialog({
   const titleId = useId();
   const [pending, setPending] = useState(false);
   const close = () => dialogRef.current?.close();
+  const isControlled = open !== undefined;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || open === undefined) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
 
   return (
     <>
-      <button
-        className={variant === "danger" ? "button-danger" : "button-secondary"}
-        onClick={() => dialogRef.current?.showModal()}
-        type="button"
-      >
-        {triggerLabel}
-      </button>
+      {isControlled ? null : (
+        <button
+          className={
+            variant === "danger" ? "button-danger" : "button-secondary"
+          }
+          onClick={() => dialogRef.current?.showModal()}
+          type="button"
+        >
+          {triggerLabel}
+        </button>
+      )}
       <dialog
         aria-describedby={descriptionId}
         aria-labelledby={titleId}
@@ -87,6 +109,7 @@ export function FormConfirmationDialog({
         onCancel={(event) => {
           if (pending) event.preventDefault();
         }}
+        onClose={onClose}
         ref={dialogRef}
       >
         <form action={action} className="confirmation-dialog__content">

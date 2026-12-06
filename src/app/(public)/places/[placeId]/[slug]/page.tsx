@@ -1,11 +1,11 @@
 import Link from "next/link";
-import Image from "next/image";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { placeProfileLinks } from "@/features/places/links";
 import { PlaceLinkList } from "@/features/places/place-link-list";
 import { getPublishedPlace } from "@/features/places/server/moderation";
+import { GalleryTile, PlaceGallery } from "@/features/media/place-gallery";
 import { listPlaceMedia, mediaUrl } from "@/features/media/server/media";
 import {
   getPublicRatingSummary,
@@ -93,6 +93,14 @@ export default async function PlacePage({
     getPublicRatingSummary(place.id),
     listPlaceMedia(place.id),
   ]);
+  const images = media.map((item) => ({
+    alt: item.altText ?? "",
+    caption: item.caption,
+    height: item.height,
+    id: item.id,
+    src: mediaUrl(item.storageKey),
+    width: item.width,
+  }));
 
   return (
     <div className="page-container public-place">
@@ -101,7 +109,19 @@ export default async function PlacePage({
           <p className="eyebrow">
             {place.categoryName} · {place.cityLabel}
           </p>
-          <h1>{place.name}</h1>
+          <h1>
+            {place.officialWebsite ? (
+              <a href={place.officialWebsite} rel="noreferrer" target="_blank">
+                {place.name}
+                <span className="sr-only">
+                  {" "}
+                  (official website, opens in a new tab)
+                </span>
+              </a>
+            ) : (
+              place.name
+            )}
+          </h1>
         </div>
         <div className="public-place__actions">
           <Link
@@ -124,112 +144,113 @@ export default async function PlacePage({
           </Link>
         </div>
       </header>
-      {media.length ? (
-        <section aria-label="Place gallery" className="place-gallery">
-          {media.map((item, index) => (
-            <figure
-              className={index === 0 ? "place-gallery__cover" : undefined}
-              key={item.id}
-            >
-              <Image
-                alt={item.altText ?? ""}
-                height={item.height}
-                priority={index === 0}
-                sizes="(max-width: 1100px) 100vw, 90rem"
-                src={mediaUrl(item.storageKey)}
-                width={item.width}
+      <PlaceGallery images={images}>
+        {images.length ? (
+          <GalleryTile
+            index={0}
+            priority
+            sizes="(max-width: 1100px) 100vw, 90rem"
+            variant="cover"
+          />
+        ) : null}
+        <div className="public-place__body">
+          <article>
+            <h2>{place.typeLabel ?? place.categoryName}</h2>
+            {place.description ? (
+              place.description
+                .split(/\n\s*\n/)
+                .map((paragraph) => paragraph.trim())
+                .filter(Boolean)
+                .map((paragraph, index) => <p key={index}>{paragraph}</p>)
+            ) : (
+              <p>
+                More editorial detail will be added as this place develops in
+                the archive.
+              </p>
+            )}
+          </article>
+          <aside>
+            <p className="eyebrow">Details</p>
+            <dl>
+              <div>
+                <dt>Location</dt>
+                <dd>{address || place.cityLabel}</dd>
+              </div>
+              <div>
+                <dt>Category</dt>
+                <dd>{place.categoryName}</dd>
+              </div>
+              {place.phone ? (
+                <div>
+                  <dt>Phone</dt>
+                  <dd>
+                    <a href={phoneUrl ?? undefined}>{place.phone}</a>
+                  </dd>
+                </div>
+              ) : null}
+              {place.officialWebsite ? (
+                <div>
+                  <dt>Website</dt>
+                  <dd>
+                    <a
+                      href={place.officialWebsite}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      Visit official website
+                    </a>
+                  </dd>
+                </div>
+              ) : null}
+              {mapUrl ? (
+                <div>
+                  <dt>Map</dt>
+                  <dd>
+                    <a href={mapUrl} rel="noreferrer" target="_blank">
+                      View on map
+                    </a>
+                  </dd>
+                </div>
+              ) : null}
+              {profiles.length ? (
+                <div>
+                  <dt>Find it on</dt>
+                  <dd>
+                    <ul className="place-profile-links">
+                      {profiles.map(({ key, label, url }) => (
+                        <li key={key}>
+                          <a href={url} rel="noreferrer" target="_blank">
+                            {label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+              ) : null}
+              {place.links.length ? (
+                <div>
+                  <dt>Links</dt>
+                  <dd>
+                    <PlaceLinkList links={place.links} />
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </aside>
+        </div>
+        {images.length > 1 ? (
+          <section aria-label="More photos" className="place-gallery">
+            {images.slice(1).map((image, offset) => (
+              <GalleryTile
+                index={offset + 1}
+                key={image.id}
+                sizes="(max-width: 40rem) 50vw, (max-width: 64rem) 33vw, 22rem"
               />
-              {item.caption ? <figcaption>{item.caption}</figcaption> : null}
-            </figure>
-          ))}
-        </section>
-      ) : null}
-      <div className="public-place__body">
-        <article>
-          <h2>{place.typeLabel ?? place.categoryName}</h2>
-          {place.description ? (
-            place.description
-              .split(/\n\s*\n/)
-              .map((paragraph) => paragraph.trim())
-              .filter(Boolean)
-              .map((paragraph, index) => <p key={index}>{paragraph}</p>)
-          ) : (
-            <p>
-              More editorial detail will be added as this place develops in the
-              archive.
-            </p>
-          )}
-        </article>
-        <aside>
-          <p className="eyebrow">Details</p>
-          <dl>
-            <div>
-              <dt>Location</dt>
-              <dd>{address || place.cityLabel}</dd>
-            </div>
-            <div>
-              <dt>Category</dt>
-              <dd>{place.categoryName}</dd>
-            </div>
-            {place.phone ? (
-              <div>
-                <dt>Phone</dt>
-                <dd>
-                  <a href={phoneUrl ?? undefined}>{place.phone}</a>
-                </dd>
-              </div>
-            ) : null}
-            {place.officialWebsite ? (
-              <div>
-                <dt>Website</dt>
-                <dd>
-                  <a
-                    href={place.officialWebsite}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    Visit official website
-                  </a>
-                </dd>
-              </div>
-            ) : null}
-            {mapUrl ? (
-              <div>
-                <dt>Map</dt>
-                <dd>
-                  <a href={mapUrl} rel="noreferrer" target="_blank">
-                    View on map
-                  </a>
-                </dd>
-              </div>
-            ) : null}
-            {profiles.length ? (
-              <div>
-                <dt>Find it on</dt>
-                <dd>
-                  <ul className="place-profile-links">
-                    {profiles.map(({ key, label, url }) => (
-                      <li key={key}>
-                        <a href={url} rel="noreferrer" target="_blank">
-                          {label}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </dd>
-              </div>
-            ) : null}
-            {place.links.length ? (
-              <div>
-                <dt>Links</dt>
-                <dd>
-                  <PlaceLinkList links={place.links} />
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-        </aside>
-      </div>
+            ))}
+          </section>
+        ) : null}
+      </PlaceGallery>
       <section className="public-reviews">
         <p className="eyebrow">
           Public reviews · {ratingSummary.overall.count}

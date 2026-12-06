@@ -685,31 +685,40 @@ test.describe("authentication boundaries", () => {
 
     await signIn(page, admin.email);
     await page.goto(`/admin/places/${browserSubmissionId}`);
-    await page.getByLabel("Image", { exact: true }).setInputFiles({
+    const uploadForm = page.getByRole("form", { name: "Upload an image" });
+    await uploadForm.getByLabel("Image", { exact: true }).setInputFiles({
       buffer: source,
       mimeType: "image/png",
       name: "browser-place.png",
     });
-    await page
+    await uploadForm
       .getByLabel("Alternative text")
       .fill("A warm abstract travel scene");
-    await expect(page.getByLabel("This image is decorative")).toBeDisabled();
-    await page.getByLabel("Caption (optional)").fill("Browser media caption");
-    await page.getByRole("button", { name: "Upload", exact: true }).click();
+    await expect(
+      uploadForm.getByLabel("This image is decorative"),
+    ).toBeDisabled();
+    await uploadForm
+      .getByLabel("Caption (optional)")
+      .fill("Browser media caption");
+    await uploadForm
+      .getByRole("button", { name: "Upload", exact: true })
+      .click();
     await expect(page).toHaveURL(/media=uploaded$/);
     await expect(
       page.getByRole("img", { name: "A warm abstract travel scene" }),
     ).toBeVisible();
 
     // A second image brings up the reorder buttons; the cover moves right.
-    await page.getByLabel("Image", { exact: true }).setInputFiles({
+    await uploadForm.getByLabel("Image", { exact: true }).setInputFiles({
       buffer: source,
       mimeType: "image/png",
       name: "browser-place-decorative.png",
     });
-    await page.getByLabel("This image is decorative").check();
-    await expect(page.getByLabel("Alternative text")).toBeDisabled();
-    await page.getByRole("button", { name: "Upload", exact: true }).click();
+    await uploadForm.getByLabel("This image is decorative").check();
+    await expect(uploadForm.getByLabel("Alternative text")).toBeDisabled();
+    await uploadForm
+      .getByRole("button", { name: "Upload", exact: true })
+      .click();
     await expect(page).toHaveURL(/media=uploaded$/);
     await expect(
       page.getByRole("heading", { name: "Place Images 2/12" }),
@@ -722,19 +731,54 @@ test.describe("authentication boundaries", () => {
     ).toBeDisabled();
     await captionedCard.getByRole("button", { name: "Move right" }).click();
     await expect(page).toHaveURL(/media=reordered$/);
+    // Only the first image is labelled; the moved image is now second.
+    await expect(page.getByText("Cover image", { exact: true })).toHaveCount(1);
     await expect(
       page
         .getByRole("article")
         .filter({ hasText: "Browser media caption" })
-        .getByText("Image 2", { exact: true }),
+        .getByText("Cover image", { exact: true }),
+    ).toHaveCount(0);
+
+    // Editing details keeps the file; decorative and alt text still exclude
+    // each other.
+    await page
+      .getByRole("article")
+      .filter({ hasText: "Browser media caption" })
+      .getByRole("button", { name: "More actions for image 2" })
+      .click();
+    await page.getByRole("menuitem", { name: "Edit details" }).click();
+    const editDialog = page.getByRole("dialog");
+    await expect(
+      editDialog.getByLabel("This image is decorative"),
+    ).toBeDisabled();
+    await editDialog
+      .getByLabel("Caption (optional)")
+      .fill("Edited browser media caption");
+    await editDialog.getByRole("button", { name: "Save details" }).click();
+    await expect(page).toHaveURL(/media=updated$/);
+    await expect(
+      page.getByText("Edited browser media caption", { exact: true }),
     ).toBeVisible();
+    await page
+      .getByRole("article")
+      .filter({ hasText: "Edited browser media caption" })
+      .getByRole("button", { name: "More actions for image 2" })
+      .click();
+    await page.getByRole("menuitem", { name: "Edit details" }).click();
+    await editDialog
+      .getByLabel("Caption (optional)")
+      .fill("Browser media caption");
+    await editDialog.getByRole("button", { name: "Save details" }).click();
+    await expect(page).toHaveURL(/media=updated$/);
 
     // Replacing keeps the caption and alternative text.
     await page
       .getByRole("article")
       .filter({ hasText: "Browser media caption" })
-      .getByRole("button", { name: "Replace", exact: true })
+      .getByRole("button", { name: "More actions for image 2" })
       .click();
+    await page.getByRole("menuitem", { name: "Replace image" }).click();
     const replaceDialog = page.getByRole("dialog");
     await replaceDialog.getByLabel("New image").setInputFiles({
       buffer: source,
@@ -754,13 +798,33 @@ test.describe("authentication boundaries", () => {
     ).toBeVisible();
     await expect(page.getByText("Browser media caption")).toBeVisible();
 
+    // Clicking an image opens the viewer, which steps between images.
+    await page
+      .getByRole("button", { name: "View image 2 of 2 larger" })
+      .click();
+    const viewer = page.getByRole("dialog", { name: "Image viewer" });
+    await expect(
+      viewer.getByRole("img", { name: "A warm abstract travel scene" }),
+    ).toBeVisible();
+    await expect(viewer.getByText("2 / 2")).toBeVisible();
+    await viewer.getByRole("button", { name: "Next image" }).click();
+    await expect(viewer.getByText("1 / 2")).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(viewer.getByText("2 / 2")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(viewer).toBeHidden();
+
     await signIn(page, admin.email);
     await page.goto(`/admin/places/${browserSubmissionId}`);
     const mediaCard = page
       .getByRole("article")
       .filter({ hasText: "Browser media caption" });
-    await mediaCard.getByRole("button", { name: "Remove" }).click();
-    await mediaCard.getByRole("button", { name: "Remove image" }).click();
+    await mediaCard.getByRole("button", { name: /^More actions for/ }).click();
+    await page.getByRole("menuitem", { name: "Remove image" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Remove image" })
+      .click();
     await expect(page).toHaveURL(/media=deleted$/);
 
     await page.context().clearCookies();

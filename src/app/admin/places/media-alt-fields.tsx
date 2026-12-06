@@ -6,22 +6,31 @@ import { useState } from "react";
  * Alternative text and the decorative checkbox exclude each other: typing
  * alt text disables the checkbox, and checking it disables the alt text.
  */
-export function MediaAltFields() {
-  const [altText, setAltText] = useState("");
-  const [isDecorative, setIsDecorative] = useState(false);
+export function MediaAltFields({
+  idPrefix = "media",
+  initialAltText = "",
+  initialIsDecorative = false,
+}: {
+  /** Keeps ids unique when several forms show these fields. */
+  idPrefix?: string;
+  initialAltText?: string;
+  initialIsDecorative?: boolean;
+}) {
+  const [altText, setAltText] = useState(initialAltText);
+  const [isDecorative, setIsDecorative] = useState(initialIsDecorative);
   const hasAltText = altText.trim() !== "";
 
   return (
     <>
       <div className="form-field">
         <div className="form-field__label-row">
-          <label htmlFor="media-alt">Alternative text</label>
-          <small id="media-alt-hint">Required unless decorative</small>
+          <label htmlFor={`${idPrefix}-alt`}>Alternative text</label>
+          <small id={`${idPrefix}-alt-hint`}>Required unless decorative</small>
         </div>
         <input
-          aria-describedby="media-alt-hint"
+          aria-describedby={`${idPrefix}-alt-hint`}
           disabled={isDecorative}
-          id="media-alt"
+          id={`${idPrefix}-alt`}
           maxLength={500}
           name="altText"
           onChange={(event) => setAltText(event.target.value)}

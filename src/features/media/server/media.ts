@@ -67,6 +67,26 @@ export async function isPublishedMediaKey(storageKey: string) {
   return result?.visible ?? false;
 }
 
+/** An image needs alternative text, or is decorative, but not both. */
+function assertAccessibleText({
+  altText,
+  isDecorative,
+}: {
+  altText: string | null;
+  isDecorative: boolean;
+}) {
+  if (!isDecorative && !altText) {
+    throw new MediaValidationError(
+      "Alternative text is required unless the image is decorative",
+    );
+  }
+  if (isDecorative && altText) {
+    throw new MediaValidationError(
+      "A decorative image cannot have alternative text",
+    );
+  }
+}
+
 async function assertCanManage(actor: Actor, placeId: string) {
   const [place] = await getSqlClient()<
     {
@@ -123,16 +143,7 @@ export async function uploadPlaceMedia(
     size: input.contents.length,
     type: input.mimeType,
   });
-  if (!metadata.isDecorative && !metadata.altText) {
-    throw new MediaValidationError(
-      "Alternative text is required unless the image is decorative",
-    );
-  }
-  if (metadata.isDecorative && metadata.altText) {
-    throw new MediaValidationError(
-      "A decorative image cannot have alternative text",
-    );
-  }
+  assertAccessibleText(metadata);
   const sql = getSqlClient();
   const [total] = await sql<{ count: number }[]>`
     select count(*)::integer as count from media where place_id = ${placeId}
@@ -173,6 +184,32 @@ export async function uploadPlaceMedia(
     await Promise.allSettled(written.map((key) => storage.delete(key)));
     throw error;
   }
+}
+
+/** Changes an image's caption and accessible text, keeping the file. */
+export async function updatePlaceMediaDetails(
+  actor: Actor,
+  placeId: string,
+  mediaId: string,
+  input: { altText: string; caption: string; isDecorative: boolean },
+) {
+  await assertCanManage(actor, placeId);
+  const metadata = metadataSchema.parse(input);
+  assertAccessibleText(metadata);
+  await getSqlClient().begin(async (transaction) => {
+    const [item] = await transaction<{ id: string }[]>`
+      update media
+         set caption = ${metadata.caption}, alt_text = ${metadata.altText},
+             is_decorative = ${metadata.isDecorative}, updated_at = now()
+       where id = ${mediaId} and place_id = ${placeId}
+      returning id
+    `;
+    if (!item) throw new MediaValidationError("Image not found");
+    await transaction`
+      insert into audit_events (actor_type, actor_user_id, action, target_type, target_id)
+      values ('user', ${actor.id}, 'media.updated', 'media', ${mediaId})
+    `;
+  });
 }
 
 export async function deletePlaceMedia(
