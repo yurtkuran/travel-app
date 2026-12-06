@@ -10,6 +10,7 @@ import {
   listPlaceMedia,
   reorderPlaceMedia,
   replacePlaceMedia,
+  updatePlaceMediaDetails,
   uploadPlaceMedia,
 } from "@/features/media/server/media";
 import { setPlacePublication } from "@/features/places/server/management";
@@ -155,6 +156,46 @@ describe("place media lifecycle", () => {
       caption: "Test caption",
       width: 960,
       height: 720,
+    });
+  });
+  test("edits the caption and accessible text without changing the file", async () => {
+    const [item] = await listPlaceMedia(placeId, "all");
+    await updatePlaceMediaDetails(admin, placeId, item!.id, {
+      altText: "",
+      caption: "  New caption ",
+      isDecorative: true,
+    });
+    expect((await listPlaceMedia(placeId, "all"))[0]).toMatchObject({
+      altText: null,
+      caption: "New caption",
+      isDecorative: true,
+      storageKey: item!.storageKey,
+    });
+    await expect(
+      updatePlaceMediaDetails(admin, placeId, item!.id, {
+        altText: "",
+        caption: "",
+        isDecorative: false,
+      }),
+    ).rejects.toThrow("Alternative text is required");
+    await expect(
+      updatePlaceMediaDetails(admin, placeId, item!.id, {
+        altText: "Both",
+        caption: "",
+        isDecorative: true,
+      }),
+    ).rejects.toThrow("A decorative image cannot have alternative text");
+    await expect(
+      updatePlaceMediaDetails(user, placeId, item!.id, {
+        altText: "Not allowed",
+        caption: "",
+        isDecorative: false,
+      }),
+    ).rejects.toBeInstanceOf(MediaValidationError);
+    await updatePlaceMediaDetails(admin, placeId, item!.id, {
+      altText: "A red test rectangle",
+      caption: "Test caption",
+      isDecorative: false,
     });
   });
   test("serves only media belonging to a published place", async () => {

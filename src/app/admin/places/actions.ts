@@ -12,6 +12,7 @@ import {
   listPlaceMedia,
   reorderPlaceMedia,
   replacePlaceMedia,
+  updatePlaceMediaDetails,
   uploadPlaceMedia,
 } from "@/features/media/server/media";
 import {
@@ -102,6 +103,30 @@ export async function uploadMediaAction(formData: FormData) {
   }
   revalidatePath(`/admin/places/${placeId}`);
   redirect(`/admin/places/${placeId}?media=uploaded`);
+}
+
+export async function updateMediaDetailsAction(formData: FormData) {
+  const session = await requireAdminSession();
+  const placeId = String(formData.get("placeId") ?? "");
+  try {
+    await updatePlaceMediaDetails(
+      session.actor,
+      placeId,
+      String(formData.get("mediaId") ?? ""),
+      {
+        altText: String(formData.get("altText") ?? ""),
+        caption: String(formData.get("caption") ?? ""),
+        isDecorative: formData.get("isDecorative") === "on",
+      },
+    );
+  } catch (error) {
+    if (error instanceof MediaValidationError || error instanceof ZodError) {
+      redirect(`/admin/places/${placeId}?media=invalid`);
+    }
+    throw error;
+  }
+  revalidatePath(`/admin/places/${placeId}`);
+  redirect(`/admin/places/${placeId}?media=updated`);
 }
 
 export async function deleteMediaAction(formData: FormData) {

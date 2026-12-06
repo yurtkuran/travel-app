@@ -2,15 +2,11 @@ import { faAnglesLeft, faAnglesRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Image from "next/image";
 
-import { FormConfirmationDialog } from "@/components/ui/form-confirmation-dialog";
 import { mediaPolicy } from "@/features/media/policy";
 import { thumbnailUrl, type MediaItem } from "@/features/media/server/media";
 
-import {
-  deleteMediaAction,
-  moveMediaAction,
-  replaceMediaAction,
-} from "./actions";
+import { moveMediaAction } from "./actions";
+import { MediaCardMenu } from "./media-card-menu";
 import { MediaUploadForm } from "./media-upload-form";
 
 export function MediaManager({
@@ -45,9 +41,7 @@ export function MediaManager({
                 width={240}
               />
               <div className="media-card__body">
-                <strong>
-                  {index === 0 ? "Cover image" : `Image ${index + 1}`}
-                </strong>
+                {index === 0 ? <strong>Cover image</strong> : null}
                 {item.caption ? <p>{item.caption}</p> : null}
                 <p className="media-card__meta">
                   {item.isDecorative
@@ -88,36 +82,10 @@ export function MediaManager({
                     </form>
                   </>
                 ) : null}
-                <FormConfirmationDialog
-                  action={replaceMediaAction}
-                  confirmLabel="Replace image"
-                  description="Choose a JPEG, PNG, or WebP up to 10 MB. The caption, alternative text, and position stay the same."
-                  eyebrow="Replace image"
-                  fields={{ mediaId: item.id, placeId }}
-                  title={`Replace ${index === 0 ? "the cover image" : `image ${index + 1}`}`}
-                  triggerLabel="Replace"
-                  variant="secondary"
-                >
-                  <div className="form-field confirmation-dialog__field">
-                    <label htmlFor={`media-replace-${item.id}`}>
-                      New image
-                    </label>
-                    <input
-                      accept="image/jpeg,image/png,image/webp"
-                      id={`media-replace-${item.id}`}
-                      name="replacement"
-                      required
-                      type="file"
-                    />
-                  </div>
-                </FormConfirmationDialog>
-                <FormConfirmationDialog
-                  action={deleteMediaAction}
-                  confirmLabel="Remove image"
-                  description="This permanently removes the optimized image files and their metadata from the place."
-                  fields={{ mediaId: item.id, placeId }}
-                  title={`Remove ${index === 0 ? "the cover image" : `image ${index + 1}`}?`}
-                  triggerLabel="Remove"
+                <MediaCardMenu
+                  item={item}
+                  name={index === 0 ? "the cover image" : `image ${index + 1}`}
+                  placeId={placeId}
                 />
               </div>
             </article>

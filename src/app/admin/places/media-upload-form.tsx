@@ -12,6 +12,7 @@ export function MediaUploadForm({ placeId }: { placeId: string }) {
   return (
     <form
       action={uploadMediaAction}
+      aria-label="Upload an image"
       className="taxonomy-form media-manager__upload"
       data-dirty={isDirty}
       onChangeCapture={() => setIsDirty(true)}
