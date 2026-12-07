@@ -34,13 +34,13 @@
     "@fortawesome/fontawesome-svg-core": "7.3.1",
     "@fortawesome/free-solid-svg-icons": "7.3.1",
     "@fortawesome/react-fontawesome": "3.5.0",
-    "better-auth": "1.7.18",
+    "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
-    "next": "16.4.5",
+    "next": "16.5.0",
     "postgres": "3.4.9",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   },
   "devDependencies": {
