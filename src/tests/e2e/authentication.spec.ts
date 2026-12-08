@@ -959,6 +959,16 @@ test.describe("authentication boundaries", () => {
     ]);
     await page.getByRole("menuitem", { name: "Edit" }).click();
     await expect(page).toHaveURL(`/admin/places/${browserSubmissionId}`);
+
+    // The place page also offers admins Edit instead of Suggest an edit.
+    await page.goto(
+      `/places/${browserSubmissionId}/browser-place-${taxonomySuffix}`,
+    );
+    await expect(
+      page.getByRole("link", { name: "Suggest an edit" }),
+    ).toHaveCount(0);
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
+    await expect(page).toHaveURL(`/admin/places/${browserSubmissionId}`);
   });
 
   test("submits and approves a published-place change proposal", async ({

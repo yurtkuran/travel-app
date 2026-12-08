@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { placeProfileLinks } from "@/features/places/links";
 import { PlaceLinkList } from "@/features/places/place-link-list";
 import { getPublishedPlace } from "@/features/places/server/moderation";
+import { hasCapability } from "@/features/auth/permissions";
 import { getCurrentSession } from "@/features/auth/server/session";
 import {
   GalleryTile,
@@ -98,6 +99,10 @@ export default async function PlacePage({
     ? `tel:${place.phone.replace(/[^+\d,;#*]/g, "")}`
     : null;
   const session = await getCurrentSession();
+  // Admins edit the place directly; everyone else suggests an edit.
+  const canManage = session
+    ? hasCapability(session.actor.role, "places.manageAny")
+    : false;
   const [reviews, ratingSummary, media, ownPhotos] = await Promise.all([
     listPublicReviews(place.id),
     getPublicRatingSummary(place.id),
@@ -152,9 +157,13 @@ export default async function PlacePage({
         <div className="public-place__actions">
           <Link
             className="button-secondary"
-            href={`/places/${place.id}/${place.slug}/suggest-edit`}
+            href={
+              canManage
+                ? `/admin/places/${place.id}`
+                : `/places/${place.id}/${place.slug}/suggest-edit`
+            }
           >
-            Suggest an edit
+            {canManage ? "Edit" : "Suggest an edit"}
           </Link>
           <Link
             className="button-secondary"
