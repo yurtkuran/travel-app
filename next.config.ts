@@ -53,7 +53,8 @@ const nextConfig: NextConfig = {
   experimental: {
     authInterrupts: true,
     serverActions: {
-      bodySizeLimit: "11mb",
+      // Room for a visit's photos (up to 6 at 10 MB each) in one form.
+      bodySizeLimit: "65mb",
     },
   },
   async headers() {

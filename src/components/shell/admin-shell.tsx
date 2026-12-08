@@ -28,6 +28,7 @@ export function AdminShell({
               <NavLink href="/admin/places">Places</NavLink>
               <NavLink href="/admin/submissions">Submissions</NavLink>
               <NavLink href="/admin/proposals">Change proposals</NavLink>
+              <NavLink href="/admin/photos">Photo suggestions</NavLink>
             </div>
             <div className="admin-nav__group">
               <p className="admin-nav__label">Management</p>

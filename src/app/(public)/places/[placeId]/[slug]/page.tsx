@@ -5,7 +5,16 @@ import { notFound, redirect } from "next/navigation";
 import { placeProfileLinks } from "@/features/places/links";
 import { PlaceLinkList } from "@/features/places/place-link-list";
 import { getPublishedPlace } from "@/features/places/server/moderation";
-import { GalleryTile, PlaceGallery } from "@/features/media/place-gallery";
+import { getCurrentSession } from "@/features/auth/server/session";
+import {
+  GalleryTile,
+  PlaceGallery,
+  type GalleryImage,
+} from "@/features/media/place-gallery";
+import {
+  listOwnPlacePhotos,
+  visitPhotoUrl,
+} from "@/features/visits/server/photos";
 import { listPlaceMedia, mediaUrl } from "@/features/media/server/media";
 import {
   getPublicRatingSummary,
@@ -88,19 +97,36 @@ export default async function PlacePage({
   const phoneUrl = place.phone
     ? `tel:${place.phone.replace(/[^+\d,;#*]/g, "")}`
     : null;
-  const [reviews, ratingSummary, media] = await Promise.all([
+  const session = await getCurrentSession();
+  const [reviews, ratingSummary, media, ownPhotos] = await Promise.all([
     listPublicReviews(place.id),
     getPublicRatingSummary(place.id),
     listPlaceMedia(place.id),
+    session ? listOwnPlacePhotos(session.actor, place.id) : [],
   ]);
-  const images = media.map((item) => ({
-    alt: item.altText ?? "",
-    caption: item.caption,
-    height: item.height,
-    id: item.id,
-    src: mediaUrl(item.storageKey),
-    width: item.width,
-  }));
+  // Public images first; the viewer's own visit photos follow, marked as
+  // visible only to them. Only a public image can be the cover.
+  const images: GalleryImage[] = [
+    ...media.map((item) => ({
+      alt: item.altText ?? "",
+      caption: item.caption,
+      height: item.height,
+      id: item.id,
+      src: mediaUrl(item.storageKey),
+      width: item.width,
+    })),
+    ...ownPhotos.map((photo) => ({
+      alt: `Your photo from your visit on ${photo.visitedOn}`,
+      badge: "Only you",
+      caption: null,
+      height: photo.height,
+      id: photo.id,
+      src: visitPhotoUrl(photo.id),
+      unoptimized: true,
+      width: photo.width,
+    })),
+  ];
+  const tileStart = media.length ? 1 : 0;
 
   return (
     <div className="page-container public-place">
@@ -145,7 +171,7 @@ export default async function PlacePage({
         </div>
       </header>
       <PlaceGallery images={images}>
-        {images.length ? (
+        {media.length ? (
           <GalleryTile
             index={0}
             priority
@@ -239,11 +265,11 @@ export default async function PlacePage({
             </dl>
           </aside>
         </div>
-        {images.length > 1 ? (
+        {images.length > tileStart ? (
           <section aria-label="More photos" className="place-gallery">
-            {images.slice(1).map((image, offset) => (
+            {images.slice(tileStart).map((image, offset) => (
               <GalleryTile
-                index={offset + 1}
+                index={offset + tileStart}
                 key={image.id}
                 sizes="(max-width: 40rem) 50vw, (max-width: 64rem) 33vw, 22rem"
               />

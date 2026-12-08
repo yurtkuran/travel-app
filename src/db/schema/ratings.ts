@@ -10,11 +10,12 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  varchar,
 } from "drizzle-orm/pg-core";
 
 import { users } from "./auth";
-import { reviewModerationStatusEnum } from "./enums";
-import { places } from "./places";
+import { reviewModerationStatusEnum, visitPhotoShareStatusEnum } from "./enums";
+import { media, places } from "./places";
 import { ratingDimensions } from "./taxonomy";
 
 export const reviews = pgTable(
@@ -181,10 +182,70 @@ export const reviewRatingsRelations = relations(reviewRatings, ({ one }) => ({
   }),
 }));
 
+/**
+ * Photos a user adds to their own visit. They are private to that user unless
+ * suggested for the public gallery and approved, which copies the photo into
+ * the place's media (placeMediaId).
+ */
+export const visitPhotos = pgTable(
+  "visit_photos",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    visitId: uuid("visit_id")
+      .notNull()
+      .references(() => visits.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    placeId: uuid("place_id")
+      .notNull()
+      .references(() => places.id, { onDelete: "cascade" }),
+    storageKey: varchar("storage_key", { length: 512 }).notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    displayOrder: integer("display_order").default(0).notNull(),
+    shareStatus: visitPhotoShareStatusEnum("share_status")
+      .default("private")
+      .notNull(),
+    placeMediaId: uuid("place_media_id").references(() => media.id, {
+      onDelete: "set null",
+    }),
+    reviewedByUserId: text("reviewed_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("visit_photos_storage_key_unique").on(table.storageKey),
+    index("visit_photos_visit_order_idx").on(table.visitId, table.displayOrder),
+    index("visit_photos_owner_place_idx").on(table.userId, table.placeId),
+    index("visit_photos_pending_idx")
+      .on(table.createdAt)
+      .where(sql`${table.shareStatus} = 'pending'`),
+    check("visit_photos_width_check", sql`${table.width} > 0`),
+    check("visit_photos_height_check", sql`${table.height} > 0`),
+    check("visit_photos_display_order_check", sql`${table.displayOrder} >= 0`),
+  ],
+);
+
 export const visitsRelations = relations(visits, ({ many, one }) => ({
   user: one(users, { fields: [visits.userId], references: [users.id] }),
   place: one(places, { fields: [visits.placeId], references: [places.id] }),
+  photos: many(visitPhotos),
   ratings: many(visitRatings),
+}));
+
+export const visitPhotosRelations = relations(visitPhotos, ({ one }) => ({
+  visit: one(visits, {
+    fields: [visitPhotos.visitId],
+    references: [visits.id],
+  }),
 }));
 
 export const visitRatingsRelations = relations(visitRatings, ({ one }) => ({

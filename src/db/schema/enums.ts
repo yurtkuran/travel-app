@@ -57,3 +57,14 @@ export const reviewModerationStatusEnum = pgEnum("review_moderation_status", [
   "hidden",
   "removed",
 ]);
+
+/**
+ * Whether a visit photo stays private or has been suggested for the place's
+ * public gallery, and the admin's decision on that suggestion.
+ */
+export const visitPhotoShareStatusEnum = pgEnum("visit_photo_share_status", [
+  "private",
+  "pending",
+  "approved",
+  "rejected",
+]);

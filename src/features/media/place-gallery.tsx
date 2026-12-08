@@ -11,10 +11,14 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 export interface GalleryImage {
   alt: string;
+  /** A short label on the tile, such as "Only you" for a private photo. */
+  badge?: string;
   caption: string | null;
   height: number;
   id: string;
   src: string;
+  /** Serve the file as is; needed for images behind a sign-in check. */
+  unoptimized?: boolean;
   width: number;
 }
 
@@ -88,10 +92,12 @@ export function PlaceGallery({
                 key={image.id}
                 sizes="100vw"
                 src={image.src}
+                unoptimized={image.unoptimized}
                 width={image.width}
               />
               <figcaption>
                 {image.caption ? <span>{image.caption}</span> : null}
+                {image.badge ? <span>{image.badge}</span> : null}
                 {count > 1 ? (
                   <span className="lightbox__count">
                     {index! + 1} / {count}
@@ -158,8 +164,12 @@ export function GalleryTile({
         priority={priority}
         sizes={sizes}
         src={image.src}
+        unoptimized={image.unoptimized}
         width={image.width}
       />
+      {image.badge ? (
+        <span className="gallery-tile__badge">{image.badge}</span>
+      ) : null}
       <button
         aria-label={`View image ${index + 1} of ${images.length} larger`}
         className="gallery-tile__open"
