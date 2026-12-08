@@ -8,6 +8,10 @@ import { getPublishedPlace } from "@/features/places/server/moderation";
 import { hasCapability } from "@/features/auth/permissions";
 import { getCurrentSession } from "@/features/auth/server/session";
 import {
+  businessCardUrl,
+  listOwnPlaceBusinessCards,
+} from "@/features/business-cards/server/cards";
+import {
   GalleryTile,
   PlaceGallery,
   type GalleryImage,
@@ -103,12 +107,14 @@ export default async function PlacePage({
   const canManage = session
     ? hasCapability(session.actor.role, "places.manageAny")
     : false;
-  const [reviews, ratingSummary, media, ownPhotos] = await Promise.all([
+  const [reviews, ratingSummary, media, ownPhotos, cards] = await Promise.all([
     listPublicReviews(place.id),
     getPublicRatingSummary(place.id),
     listPlaceMedia(place.id),
     session ? listOwnPlacePhotos(session.actor, place.id) : [],
+    session ? listOwnPlaceBusinessCards(session.actor, place.id) : [],
   ]);
+  const cardsPath = `/places/${place.id}/${place.slug}/business-cards`;
   // Public images first; the viewer's own visit photos follow, marked as
   // visible only to them. Only a public image can be the cover.
   const images: GalleryImage[] = [
@@ -286,6 +292,48 @@ export default async function PlacePage({
           </section>
         ) : null}
       </PlaceGallery>
+      {session ? (
+        <section
+          aria-labelledby="business-cards-title"
+          className="business-cards"
+        >
+          <div className="business-cards__header">
+            <div>
+              <p className="eyebrow">Only you · {cards.length}</p>
+              <h2 id="business-cards-title">Your business cards</h2>
+            </div>
+            <Link className="button-secondary" href={cardsPath}>
+              {cards.length ? "Manage cards" : "Add a business card"}
+            </Link>
+          </div>
+          {cards.length ? (
+            <PlaceGallery
+              images={cards.map((card, index) => ({
+                alt: `Your business card ${index + 1} from ${place.name}`,
+                caption: null,
+                height: card.height,
+                id: card.id,
+                src: businessCardUrl(card.id),
+                unoptimized: true,
+                width: card.width,
+              }))}
+            >
+              <div className="business-cards__grid">
+                {cards.map((card, index) => (
+                  <GalleryTile
+                    index={index}
+                    key={card.id}
+                    sizes="(max-width: 40rem) 100vw, 18rem"
+                    variant="card"
+                  />
+                ))}
+              </div>
+            </PlaceGallery>
+          ) : (
+            <p>Keep cards you pick up here, such as the front and back.</p>
+          )}
+        </section>
+      ) : null}
       <section className="public-reviews">
         <p className="eyebrow">
           Public reviews · {ratingSummary.overall.count}

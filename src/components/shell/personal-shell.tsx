@@ -23,6 +23,7 @@ export function PersonalShell({
           </NavLink>
           <NavLink href="/my/visits">Visits</NavLink>
           <NavLink href="/my/reviews">Reviews</NavLink>
+          <NavLink href="/my/business-cards">Business cards</NavLink>
           <NavLink href="/my/submissions">Submissions</NavLink>
           <NavLink href="/my/proposals">Proposed edits</NavLink>
         </nav>

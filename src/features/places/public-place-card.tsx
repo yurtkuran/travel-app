@@ -70,6 +70,7 @@ export function PublicPlaceCard({
             : { href: `${placePath}/suggest-edit`, label: "Suggest an edit" },
           { href: `${placePath}/visits`, label: "Record a visit" },
           { href: `${placePath}/review`, label: "Write a review" },
+          { href: `${placePath}/business-cards`, label: "Business cards" },
         ]}
         label={`More actions for ${place.name}`}
       />

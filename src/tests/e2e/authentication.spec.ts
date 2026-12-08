@@ -90,6 +90,8 @@ test.describe("authentication boundaries", () => {
         select id, storage_key as "storageKey" from media where place_id = ${browserSubmissionId}
         union all
         select id, storage_key as "storageKey" from visit_photos where place_id = ${browserSubmissionId}
+        union all
+        select id, storage_key as "storageKey" from business_cards where place_id = ${browserSubmissionId}
       `;
       const mediaRoot = path.resolve(
         process.env.MEDIA_ROOT ?? ".local-data/media",
@@ -179,7 +181,8 @@ test.describe("authentication boundaries", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("#main-content")).toBeFocused();
 
-    for (let index = 0; index < 6; index += 1) {
+    // Back past the six personal navigation links to the account menu.
+    for (let index = 0; index < 7; index += 1) {
       await page.keyboard.press("Shift+Tab");
     }
     const accountMenu = page.locator("summary");
@@ -496,6 +499,97 @@ test.describe("authentication boundaries", () => {
         hasText: `Browser Place ${taxonomySuffix}`,
       }),
     ).toHaveCount(0);
+  });
+
+  test("keeps business cards private to the person who saved them", async ({
+    page,
+  }) => {
+    expect(browserSubmissionId).toBeTruthy();
+    const placePath = `/places/${browserSubmissionId}/browser-place-${taxonomySuffix}`;
+    const placeName = `Browser Place ${taxonomySuffix}`;
+    const cardImage = async (width: number, height: number, name: string) => ({
+      buffer: await sharp({
+        create: {
+          background: { alpha: 1, b: 230, g: 220, r: 200 },
+          channels: 4,
+          height,
+          width,
+        },
+      })
+        .png()
+        .toBuffer(),
+      mimeType: "image/png",
+      name,
+    });
+
+    await signIn(page, user.email);
+    await page.goto(placePath);
+    const section = page.getByRole("region", { name: "Your business cards" });
+    await section.getByRole("link", { name: "Add a business card" }).click();
+    await expect(page).toHaveURL(`${placePath}/business-cards`);
+    await page
+      .getByLabel("Card images")
+      .setInputFiles([
+        await cardImage(700, 400, "card-front.png"),
+        await cardImage(400, 700, "card-back.png"),
+      ]);
+    await page.getByRole("button", { name: "Save cards" }).click();
+    await expect(page).toHaveURL(/\/business-cards\?added=true$/);
+    await expect(page.getByRole("status")).toContainText("Business card saved");
+    await expect(
+      page.getByRole("img", { name: /^Business card \d from / }),
+    ).toHaveCount(2);
+
+    // Reordering swaps the front and back.
+    const firstBefore = await page
+      .getByRole("img", { name: /^Business card 1 from / })
+      .getAttribute("src");
+    await page.getByRole("button", { name: "Move card 2 earlier" }).click();
+    await expect(page).toHaveURL(/moved=true$/);
+    await expect(
+      page.getByRole("img", { name: /^Business card 2 from / }),
+    ).toHaveAttribute("src", firstBefore!);
+
+    // The place page shows the cards to their owner.
+    await page.goto(placePath);
+    await expect(
+      section.getByRole("img", { name: /^Your business card \d from / }),
+    ).toHaveCount(2);
+    await expect(
+      section.getByRole("link", { name: "Manage cards" }),
+    ).toBeVisible();
+    await page.goto("/my/business-cards");
+    await expect(page.getByRole("link", { name: placeName })).toBeVisible();
+
+    // Nobody else can load a card, not even an admin.
+    const cardUrl = firstBefore!;
+    expect((await page.request.get(cardUrl)).status()).toBe(200);
+    await page.context().clearCookies();
+    expect((await page.request.get(cardUrl)).status()).toBe(404);
+    await page.goto(placePath);
+    await expect(
+      page.getByRole("region", { name: "Your business cards" }),
+    ).toHaveCount(0);
+    await signIn(page, admin.email);
+    expect((await page.request.get(cardUrl)).status()).toBe(404);
+    await page.goto(placePath);
+    await expect(
+      section.getByRole("link", { name: "Add a business card" }),
+    ).toBeVisible();
+
+    // The owner removes a card.
+    await page.context().clearCookies();
+    await signIn(page, user.email);
+    await page.goto(`${placePath}/business-cards`);
+    await page.getByRole("button", { name: "Remove card 2" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Remove card" })
+      .click();
+    await expect(page).toHaveURL(/deleted=true$/);
+    await expect(
+      page.getByRole("img", { name: /^Business card \d from / }),
+    ).toHaveCount(1);
   });
 
   test("publishes and moderates a public review without using visit ratings", async ({
@@ -938,6 +1032,7 @@ test.describe("authentication boundaries", () => {
       "Suggest an edit",
       "Record a visit",
       "Write a review",
+      "Business cards",
     ]);
     await page.getByRole("menuitem", { name: "Record a visit" }).click();
     await expect(page).toHaveURL(
@@ -956,6 +1051,7 @@ test.describe("authentication boundaries", () => {
       "Edit",
       "Record a visit",
       "Write a review",
+      "Business cards",
     ]);
     await page.getByRole("menuitem", { name: "Edit" }).click();
     await expect(page).toHaveURL(`/admin/places/${browserSubmissionId}`);

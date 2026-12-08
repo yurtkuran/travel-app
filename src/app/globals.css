@@ -2871,3 +2871,76 @@ a.metric-card:hover .metric-card__label {
   color: var(--on-surface-variant);
   font-size: 0.8125rem;
 }
+
+/* Business cards: shown whole, never cropped, so their text stays readable.
+   Each tile has a card's landscape shape; portrait cards sit inside it. */
+.gallery-tile--card {
+  aspect-ratio: 7 / 4;
+  border: 1px solid var(--outline-variant);
+}
+.gallery-tile--card img {
+  object-fit: contain;
+}
+.business-card-hint {
+  color: var(--on-surface-variant);
+  font-size: 0.75rem;
+}
+.business-card-list {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.business-card-list li {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+}
+.business-card-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.business-card-list__actions form {
+  margin: 0;
+}
+.business-cards {
+  margin-top: 3rem;
+}
+.business-cards__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.business-cards__header h2 {
+  margin: 0;
+}
+.business-cards__grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  margin-top: 1rem;
+}
+.business-card-city {
+  margin-top: 2rem;
+}
+.business-card-city h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.business-card-city + .business-card-city {
+  margin-top: 3rem;
+}
+.business-card-place {
+  margin-top: 1.25rem;
+}
+.business-card-place h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}

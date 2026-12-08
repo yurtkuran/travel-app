@@ -150,7 +150,7 @@ export function GalleryTile({
   index: number;
   priority?: boolean;
   sizes: string;
-  variant?: "cover" | "tile";
+  variant?: "card" | "cover" | "tile";
 }) {
   const { images, open } = useGallery();
   const image = images[index];
