@@ -1,5 +1,7 @@
 export const mediaPolicy = {
   acceptedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+  /** Business cards a user may keep for one place; adjust freely. */
+  maximumBusinessCardsPerPlace: 6,
   displayMaximumPixels: 1600,
   maximumBytes: 10 * 1024 * 1024,
   maximumImagesPerPlace: 12,
