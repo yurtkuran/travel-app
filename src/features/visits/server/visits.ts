@@ -5,6 +5,18 @@ import { z } from "zod";
 
 import { getSqlClient } from "@/db/client";
 import { requireCapability, type Actor } from "@/features/auth/permissions";
+import { MediaValidationError } from "@/features/media/policy";
+
+import {
+  assertPhotoCount,
+  deleteVisitPhotoFiles,
+  insertVisitPhotos,
+  listVisitPhotos,
+  prepareVisitPhotos,
+  storeVisitPhotos,
+  type NewVisitPhoto,
+  type VisitPhoto,
+} from "./photos";
 
 type Transaction = postgres.TransactionSql<Record<string, never>>;
 
@@ -103,6 +115,7 @@ export async function getVisitPlace(
 export interface VisitListItem {
   dimensions: VisitDimension[];
   id: string;
+  photos: VisitPhoto[];
   notes: string | null;
   overallRating: number;
   placeId: string;
@@ -141,7 +154,7 @@ export async function listOwnVisits(actor: Actor, placeId?: string) {
   `;
   const visits = new Map<string, VisitListItem>();
   for (const row of rows) {
-    const visit = visits.get(row.id) ?? { ...row, dimensions: [] };
+    const visit = visits.get(row.id) ?? { ...row, dimensions: [], photos: [] };
     if (row.dimensionId && row.dimensionName && row.dimensionRating) {
       visit.dimensions.push({
         id: row.dimensionId,
@@ -151,6 +164,9 @@ export async function listOwnVisits(actor: Actor, placeId?: string) {
     }
     visits.set(row.id, visit);
   }
+  for (const photo of await listVisitPhotos([...visits.keys()])) {
+    visits.get(photo.visitId)?.photos.push(photo);
+  }
   return [...visits.values()];
 }
 
@@ -158,72 +174,151 @@ export async function createVisit(
   actor: Actor,
   placeId: string,
   raw: VisitInput,
+  photos: NewVisitPhoto[] = [],
 ) {
   requireCapability(actor, "visits.manageOwn");
   const input = visitSchema.parse(raw);
   if (input.visitedOn > new Date().toISOString().slice(0, 10)) {
     throw new VisitError("Visit date cannot be in the future");
   }
-  return getSqlClient().begin(async (transaction) => {
-    const dimensions = await getCapabilities(transaction, placeId);
-    const [exists] = await transaction<{ exists: boolean }[]>`
+  const prepared = await prepareVisitPhotos(photos);
+  return storeVisitPhotos(prepared, () =>
+    getSqlClient().begin(async (transaction) => {
+      const dimensions = await getCapabilities(transaction, placeId);
+      const [exists] = await transaction<{ exists: boolean }[]>`
       select exists(select 1 from places where id = ${placeId} and status = 'published') as exists
     `;
-    if (!exists?.exists) throw new VisitError("Published place not found");
-    validateRatings(input.ratings, dimensions);
-    const [visit] = await transaction<{ id: string }[]>`
+      if (!exists?.exists) throw new VisitError("Published place not found");
+      validateRatings(input.ratings, dimensions);
+      const [visit] = await transaction<{ id: string }[]>`
       insert into visits (user_id, place_id, visited_on, overall_rating, notes)
       values (${actor.id}, ${placeId}, ${input.visitedOn}, ${input.overallRating}, ${input.notes})
       returning id
     `;
-    if (!visit) throw new Error("Visit creation did not return a record");
-    for (const [dimensionId, rating] of Object.entries(input.ratings)) {
-      await transaction`
+      if (!visit) throw new Error("Visit creation did not return a record");
+      for (const [dimensionId, rating] of Object.entries(input.ratings)) {
+        await transaction`
         insert into visit_ratings (visit_id, rating_dimension_id, rating)
         values (${visit.id}, ${dimensionId}, ${rating})
       `;
-    }
-    return visit;
-  });
+      }
+      await insertVisitPhotos(transaction, {
+        placeId,
+        prepared,
+        userId: actor.id,
+        visitId: visit.id,
+      });
+      return visit;
+    }),
+  );
 }
 
 export async function deleteVisit(actor: Actor, visitId: string) {
   requireCapability(actor, "visits.manageOwn");
-  const result = await getSqlClient()`
-    delete from visits where id = ${visitId} and user_id = ${actor.id}
-  `;
-  if (!result.count) throw new VisitError("Visit not found");
+  const storageKeys = await getSqlClient().begin(async (transaction) => {
+    const photos = await transaction<{ storageKey: string }[]>`
+      select storage_key as "storageKey" from visit_photos
+       where visit_id = ${visitId} and user_id = ${actor.id}
+    `;
+    const result = await transaction`
+      delete from visits where id = ${visitId} and user_id = ${actor.id}
+    `;
+    if (!result.count) throw new VisitError("Visit not found");
+    return photos.map(({ storageKey }) => storageKey);
+  });
+  await deleteVisitPhotoFiles(storageKeys);
+}
+
+/** Photo changes made while editing a visit. */
+export interface VisitPhotoChanges {
+  add?: NewVisitPhoto[];
+  remove?: string[];
+  /** Suggest (true) or keep private (false), for photos not yet reviewed. */
+  share?: Record<string, boolean>;
 }
 
 export async function updateVisit(
   actor: Actor,
   visitId: string,
   raw: VisitInput,
+  photos: VisitPhotoChanges = {},
 ) {
   requireCapability(actor, "visits.manageOwn");
   const input = visitSchema.parse(raw);
   if (input.visitedOn > new Date().toISOString().slice(0, 10)) {
     throw new VisitError("Visit date cannot be in the future");
   }
-  await getSqlClient().begin(async (transaction) => {
-    const [visit] = await transaction<{ place_id: string }[]>`
+  const prepared = await prepareVisitPhotos(photos.add ?? []);
+  const removedKeys = await storeVisitPhotos(prepared, () =>
+    getSqlClient().begin(async (transaction) => {
+      const [visit] = await transaction<{ place_id: string }[]>`
       select place_id from visits
        where id = ${visitId} and user_id = ${actor.id}
        for update
     `;
-    if (!visit) throw new VisitError("Visit not found");
-    const dimensions = await getCapabilities(transaction, visit.place_id);
-    validateRatings(input.ratings, dimensions);
-    await transaction`
+      if (!visit) throw new VisitError("Visit not found");
+      const dimensions = await getCapabilities(transaction, visit.place_id);
+      validateRatings(input.ratings, dimensions);
+      await transaction`
       update visits set visited_on = ${input.visitedOn}, overall_rating = ${input.overallRating}, notes = ${input.notes}, updated_at = now()
        where id = ${visitId}
     `;
-    await transaction`delete from visit_ratings where visit_id = ${visitId}`;
-    for (const [dimensionId, rating] of Object.entries(input.ratings)) {
-      await transaction`
+      await transaction`delete from visit_ratings where visit_id = ${visitId}`;
+      for (const [dimensionId, rating] of Object.entries(input.ratings)) {
+        await transaction`
         insert into visit_ratings (visit_id, rating_dimension_id, rating)
         values (${visitId}, ${dimensionId}, ${rating})
       `;
-    }
-  });
+      }
+
+      const existing = await transaction<
+        { id: string; shareStatus: string; storageKey: string }[]
+      >`
+      select id, share_status as "shareStatus", storage_key as "storageKey"
+        from visit_photos where visit_id = ${visitId}
+         for update
+    `;
+      const remove = new Set(photos.remove ?? []);
+      if (
+        [...remove].some((id) => !existing.some((photo) => photo.id === id))
+      ) {
+        throw new MediaValidationError("Photo not found");
+      }
+      assertPhotoCount(existing.length - remove.size + prepared.length);
+      const removed = existing.filter(({ id }) => remove.has(id));
+      if (removed.length) {
+        await transaction`
+        delete from visit_photos
+         where visit_id = ${visitId}
+           and id in ${transaction(removed.map(({ id }) => id))}
+      `;
+      }
+      // Only photos not yet reviewed can be suggested or withdrawn.
+      for (const [photoId, share] of Object.entries(photos.share ?? {})) {
+        const photo = existing.find(({ id }) => id === photoId);
+        if (!photo || remove.has(photoId)) continue;
+        if (
+          photo.shareStatus !== "private" &&
+          photo.shareStatus !== "pending"
+        ) {
+          continue;
+        }
+        const next = share ? "pending" : "private";
+        if (next !== photo.shareStatus) {
+          await transaction`
+          update visit_photos set share_status = ${next}, updated_at = now()
+           where id = ${photoId}
+        `;
+        }
+      }
+      await insertVisitPhotos(transaction, {
+        placeId: visit.place_id,
+        prepared,
+        userId: actor.id,
+        visitId,
+      });
+      return removed.map(({ storageKey }) => storageKey);
+    }),
+  );
+  await deleteVisitPhotoFiles(removedKeys);
 }

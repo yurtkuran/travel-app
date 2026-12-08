@@ -10,6 +10,7 @@ const labels: Record<string, string> = {
   "link-labels": "Link labels",
   cities: "Cities",
   new: "New",
+  photos: "Photo suggestions",
   places: "Places",
   proposals: "Change proposals",
   reviews: "Reviews",

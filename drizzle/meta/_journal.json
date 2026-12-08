@@ -71,6 +71,13 @@
       "when": 1796421726762,
       "tag": "0009_place_profile_links",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796566510157,
+      "tag": "0010_visit_photos",
+      "breakpoints": true
     }
   ]
 }

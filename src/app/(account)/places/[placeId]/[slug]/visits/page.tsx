@@ -6,6 +6,12 @@ import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { FormConfirmationDialog } from "@/components/ui/form-confirmation-dialog";
 import { PageHeading } from "@/components/ui/page-heading";
 import { requireCurrentSession } from "@/features/auth/server/session";
+import { mediaPolicy } from "@/features/media/policy";
+import { GalleryTile, PlaceGallery } from "@/features/media/place-gallery";
+import {
+  visitPhotoUrl,
+  type VisitPhoto,
+} from "@/features/visits/server/photos";
 import { getVisitPlace, listOwnVisits } from "@/features/visits/server/visits";
 
 import {
@@ -13,8 +19,17 @@ import {
   deleteVisitAction,
   updateVisitAction,
 } from "./actions";
+import { VisitPhotoPicker } from "./visit-photo-picker";
 
 const stars = (value: number) => `${"★".repeat(value)}${"☆".repeat(5 - value)}`;
+
+/** How a photo's public suggestion stands, for its badge. */
+const shareLabels: Record<VisitPhoto["shareStatus"], string | undefined> = {
+  approved: "Public",
+  pending: "Pending review",
+  private: undefined,
+  rejected: "Not approved",
+};
 
 export default async function PlaceVisitsPage({
   params,
@@ -24,6 +39,7 @@ export default async function PlaceVisitsPage({
   searchParams: Promise<{
     created?: string;
     deleted?: string;
+    photos?: string;
     updated?: string;
   }>;
 }) {
@@ -55,6 +71,13 @@ export default async function PlaceVisitsPage({
       {query.created ? <FeedbackBanner>Visit recorded.</FeedbackBanner> : null}
       {query.deleted ? <FeedbackBanner>Visit deleted.</FeedbackBanner> : null}
       {query.updated ? <FeedbackBanner>Visit updated.</FeedbackBanner> : null}
+      {query.photos === "invalid" ? (
+        <FeedbackBanner tone="error">
+          The visit was not saved. Photos must be JPEG, PNG, or WebP images no
+          larger than 10 MB, with at most {mediaPolicy.maximumPhotosPerVisit}{" "}
+          per visit.
+        </FeedbackBanner>
+      ) : null}
       <div className="visit-layout">
         <section className="detail-panel">
           <p className="eyebrow">Log a visit</p>
@@ -101,6 +124,10 @@ export default async function PlaceVisitsPage({
               Private notes (optional)
               <textarea maxLength={5000} name="notes" rows={5} />
             </label>
+            <VisitPhotoPicker
+              maximum={mediaPolicy.maximumPhotosPerVisit}
+              total={mediaPolicy.maximumPhotosPerVisit}
+            />
             <button className="button-primary" type="submit">
               Record visit
             </button>
@@ -133,6 +160,33 @@ export default async function PlaceVisitsPage({
                     </p>
                   ) : null}
                   {visit.notes ? <p>{visit.notes}</p> : null}
+                  {visit.photos.length ? (
+                    <PlaceGallery
+                      images={visit.photos.map((photo) => ({
+                        alt: `Your photo from ${visit.visitedOn}`,
+                        badge: shareLabels[photo.shareStatus],
+                        caption: null,
+                        height: photo.height,
+                        id: photo.id,
+                        src: visitPhotoUrl(photo.id),
+                        unoptimized: true,
+                        width: photo.width,
+                      }))}
+                    >
+                      <section
+                        aria-label={`Photos from ${visit.visitedOn}`}
+                        className="visit-photos"
+                      >
+                        {visit.photos.map((photo, index) => (
+                          <GalleryTile
+                            index={index}
+                            key={photo.id}
+                            sizes="10rem"
+                          />
+                        ))}
+                      </section>
+                    </PlaceGallery>
+                  ) : null}
                   <details className="visit-edit">
                     <summary>Edit visit</summary>
                     <form action={updateVisitAction} className="stacked-form">
@@ -190,6 +244,61 @@ export default async function PlaceVisitsPage({
                           defaultValue={visit.notes ?? ""}
                         />
                       </label>
+                      {visit.photos.length ? (
+                        <fieldset className="visit-photo-edit">
+                          <legend>Photos</legend>
+                          <ul>
+                            {visit.photos.map((photo, index) => (
+                              <li key={photo.id}>
+                                <input
+                                  name="photoId"
+                                  type="hidden"
+                                  value={photo.id}
+                                />
+                                {/* Private photos skip the image optimizer. */}
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  alt={`Photo ${index + 1}`}
+                                  src={visitPhotoUrl(photo.id, "thumbnail")}
+                                />
+                                <div>
+                                  {photo.shareStatus === "private" ||
+                                  photo.shareStatus === "pending" ? (
+                                    <label className="checkbox-field">
+                                      <input
+                                        defaultChecked={
+                                          photo.shareStatus === "pending"
+                                        }
+                                        name={`shareExisting:${photo.id}`}
+                                        type="checkbox"
+                                      />
+                                      Suggest for the public gallery
+                                    </label>
+                                  ) : (
+                                    <span className="visit-photo-edit__status">
+                                      {shareLabels[photo.shareStatus]}
+                                    </span>
+                                  )}
+                                  <label className="checkbox-field">
+                                    <input
+                                      name={`removePhoto:${photo.id}`}
+                                      type="checkbox"
+                                    />
+                                    Remove photo {index + 1}
+                                  </label>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </fieldset>
+                      ) : null}
+                      <VisitPhotoPicker
+                        maximum={
+                          mediaPolicy.maximumPhotosPerVisit -
+                          visit.photos.length
+                        }
+                        total={mediaPolicy.maximumPhotosPerVisit}
+                      />
                       <button className="button-primary" type="submit">
                         Save changes
                       </button>

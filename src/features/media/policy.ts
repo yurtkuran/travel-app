@@ -3,6 +3,8 @@ export const mediaPolicy = {
   displayMaximumPixels: 1600,
   maximumBytes: 10 * 1024 * 1024,
   maximumImagesPerPlace: 12,
+  /** Photos a user may add to one visit; adjust freely. */
+  maximumPhotosPerVisit: 6,
   maximumInputPixels: 40_000_000,
   outputMimeType: "image/webp",
   thumbnailMaximumPixels: 480,

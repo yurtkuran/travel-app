@@ -88,6 +88,8 @@ test.describe("authentication boundaries", () => {
       `;
       const media = await sql<{ id: string; storageKey: string }[]>`
         select id, storage_key as "storageKey" from media where place_id = ${browserSubmissionId}
+        union all
+        select id, storage_key as "storageKey" from visit_photos where place_id = ${browserSubmissionId}
       `;
       const mediaRoot = path.resolve(
         process.env.MEDIA_ROOT ?? ".local-data/media",
@@ -108,6 +110,7 @@ test.describe("authentication boundaries", () => {
         await sql`delete from audit_events where target_type = 'proposal' and target_id in ${sql(proposals.map(({ id }) => id))}`;
         await sql`delete from place_change_proposals where id in ${sql(proposals.map(({ id }) => id))}`;
       }
+      await sql`delete from audit_events where target_type = 'visit_photo' and target_id in ${sql(media.length ? media.map(({ id }) => id) : [randomUUID()])}`;
       await sql`delete from audit_events where target_type = 'place' and target_id = ${browserSubmissionId}`;
       await sql`delete from visits where place_id = ${browserSubmissionId}`;
       await sql`delete from reviews where place_id = ${browserSubmissionId}`;
@@ -419,13 +422,46 @@ test.describe("authentication boundaries", () => {
     await page
       .getByLabel("Private notes (optional)")
       .fill("A private browser visit snapshot.");
+    // A photo suggested for the public gallery, pending an admin's review.
+    await page.getByLabel("Photos (optional)").setInputFiles({
+      buffer: await sharp({
+        create: {
+          background: { alpha: 1, b: 120, g: 160, r: 90 },
+          channels: 4,
+          height: 300,
+          width: 400,
+        },
+      })
+        .png()
+        .toBuffer(),
+      mimeType: "image/png",
+      name: "browser-visit-photo.png",
+    });
+    await page.getByLabel("Suggest for the public gallery").check();
     await page.getByRole("button", { name: "Record visit" }).click();
     await expect(page).toHaveURL(/\/visits\?created=true$/);
     await expect(page.getByRole("status")).toContainText("Visit recorded");
+    const visitPhotos = page.getByRole("region", {
+      name: "Photos from 2026-11-01",
+    });
+    await expect(visitPhotos.getByRole("img")).toHaveCount(1);
+    await expect(visitPhotos).toContainText("Pending review");
+
     await expect(
       page
         .getByRole("paragraph")
         .filter({ hasText: /^A private browser visit snapshot\.$/ }),
+    ).toBeVisible();
+
+    // On the place page the photo joins the gallery, marked as private.
+    await page.goto(
+      `/places/${browserSubmissionId}/browser-place-${taxonomySuffix}`,
+    );
+    await expect(page.getByText("Only you", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("img", {
+        name: "Your photo from your visit on 2026-11-01",
+      }),
     ).toBeVisible();
 
     await page.goto("/my/visits");
@@ -439,6 +475,26 @@ test.describe("authentication boundaries", () => {
     );
     await expect(
       page.getByText("A private browser visit snapshot."),
+    ).toHaveCount(0);
+    await expect(page.getByText("Only you", { exact: true })).toHaveCount(0);
+
+    // An admin reviews the suggestion; rejecting keeps it private.
+    await signIn(page, admin.email);
+    await page.goto("/admin/photos");
+    const suggestion = page
+      .getByRole("article")
+      .filter({ hasText: `Browser Place ${taxonomySuffix}` });
+    await expect(suggestion.getByRole("img")).toBeVisible();
+    await suggestion.getByRole("button", { name: "Reject" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Reject suggestion" })
+      .click();
+    await expect(page).toHaveURL(/decision=rejected$/);
+    await expect(
+      page.getByRole("article").filter({
+        hasText: `Browser Place ${taxonomySuffix}`,
+      }),
     ).toHaveCount(0);
   });
 
@@ -902,6 +958,16 @@ test.describe("authentication boundaries", () => {
       "Write a review",
     ]);
     await page.getByRole("menuitem", { name: "Edit" }).click();
+    await expect(page).toHaveURL(`/admin/places/${browserSubmissionId}`);
+
+    // The place page also offers admins Edit instead of Suggest an edit.
+    await page.goto(
+      `/places/${browserSubmissionId}/browser-place-${taxonomySuffix}`,
+    );
+    await expect(
+      page.getByRole("link", { name: "Suggest an edit" }),
+    ).toHaveCount(0);
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
     await expect(page).toHaveURL(`/admin/places/${browserSubmissionId}`);
   });
 
