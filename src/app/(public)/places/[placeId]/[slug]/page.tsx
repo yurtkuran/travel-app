@@ -21,6 +21,8 @@ import {
   visitPhotoUrl,
 } from "@/features/visits/server/photos";
 import { listPlaceMedia, mediaUrl } from "@/features/media/server/media";
+import { restaurantCategoryId } from "@/features/taxonomy/restaurant";
+import { listOwnVisits } from "@/features/visits/server/visits";
 import {
   getPublicRatingSummary,
   listPublicReviews,
@@ -107,13 +109,16 @@ export default async function PlacePage({
   const canManage = session
     ? hasCapability(session.actor.role, "places.manageAny")
     : false;
-  const [reviews, ratingSummary, media, ownPhotos, cards] = await Promise.all([
-    listPublicReviews(place.id),
-    getPublicRatingSummary(place.id),
-    listPlaceMedia(place.id),
-    session ? listOwnPlacePhotos(session.actor, place.id) : [],
-    session ? listOwnPlaceBusinessCards(session.actor, place.id) : [],
-  ]);
+  const [reviews, ratingSummary, media, ownPhotos, cards, visits] =
+    await Promise.all([
+      listPublicReviews(place.id),
+      getPublicRatingSummary(place.id),
+      listPlaceMedia(place.id),
+      session ? listOwnPlacePhotos(session.actor, place.id) : [],
+      session ? listOwnPlaceBusinessCards(session.actor, place.id) : [],
+      session ? listOwnVisits(session.actor, place.id) : [],
+    ]);
+  const visitsPath = `/places/${place.id}/${place.slug}/visits`;
   const cardsPath = `/places/${place.id}/${place.slug}/business-cards`;
   // Public images first; the viewer's own visit photos follow, marked as
   // visible only to them. Only a public image can be the cover.
@@ -215,12 +220,30 @@ export default async function PlacePage({
             <dl>
               <div>
                 <dt>Location</dt>
-                <dd>{address || place.cityLabel}</dd>
+                <dd>
+                  {mapUrl ? (
+                    <a href={mapUrl} rel="noreferrer" target="_blank">
+                      {address || "View on map"}
+                      <span className="sr-only">
+                        {" "}
+                        (map, opens in a new tab)
+                      </span>
+                    </a>
+                  ) : (
+                    address || place.cityLabel
+                  )}
+                </dd>
               </div>
-              <div>
-                <dt>Category</dt>
-                <dd>{place.categoryName}</dd>
-              </div>
+              {place.typeLabel ? (
+                <div>
+                  <dt>
+                    {place.categoryId === restaurantCategoryId
+                      ? "Cuisine"
+                      : "Type"}
+                  </dt>
+                  <dd>{place.typeLabel}</dd>
+                </div>
+              ) : null}
               {place.phone ? (
                 <div>
                   <dt>Phone</dt>
@@ -239,16 +262,6 @@ export default async function PlacePage({
                       target="_blank"
                     >
                       Visit official website
-                    </a>
-                  </dd>
-                </div>
-              ) : null}
-              {mapUrl ? (
-                <div>
-                  <dt>Map</dt>
-                  <dd>
-                    <a href={mapUrl} rel="noreferrer" target="_blank">
-                      View on map
                     </a>
                   </dd>
                 </div>
@@ -274,6 +287,21 @@ export default async function PlacePage({
                   <dt>Links</dt>
                   <dd>
                     <PlaceLinkList links={place.links} />
+                  </dd>
+                </div>
+              ) : null}
+              {visits.length ? (
+                <div>
+                  <dt>Visits</dt>
+                  <dd>
+                    {visits.map((visit, index) => (
+                      <span key={visit.id}>
+                        {index ? ", " : null}
+                        <Link href={`${visitsPath}#visit-${visit.id}`}>
+                          {visit.visitedOn}
+                        </Link>
+                      </span>
+                    ))}
                   </dd>
                 </div>
               ) : null}

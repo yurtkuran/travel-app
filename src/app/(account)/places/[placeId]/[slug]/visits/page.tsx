@@ -139,7 +139,11 @@ export default async function PlaceVisitsPage({
           {visits.length ? (
             <div className="visit-history">
               {visits.map((visit) => (
-                <article className="visit-card" key={visit.id}>
+                <article
+                  className="visit-card"
+                  id={`visit-${visit.id}`}
+                  key={visit.id}
+                >
                   <div>
                     <strong>{visit.visitedOn}</strong>
                     <span

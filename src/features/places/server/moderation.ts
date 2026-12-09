@@ -272,6 +272,7 @@ export interface PublicPlaceDetail extends PlaceProfileUrls {
   /** Address city (or the browse city), region, and country. */
   addressLocality: string;
   categoryName: string;
+  categoryId: string;
   cityLabel: string;
   description: string | null;
   id: string;
@@ -308,7 +309,8 @@ export async function getPublishedPlace(
            ${sql.unsafe(primaryLinkColumns)},
            concat_ws(', ', city.name, city.region, city.country) as "cityLabel",
            concat_ws(', ', coalesce(p.address_city, city.name), city.region, city.country) as "addressLocality",
-           category.name as "categoryName"
+           category.name as "categoryName",
+           category.id as "categoryId"
       from places p
       join cities city on city.id = p.city_id
       join categories category on category.id = p.category_id

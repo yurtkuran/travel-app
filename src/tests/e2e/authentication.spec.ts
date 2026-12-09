@@ -467,10 +467,30 @@ test.describe("authentication boundaries", () => {
       }),
     ).toBeVisible();
 
+    // The details list the viewer's own visits, each linking to its record.
+    const visitLink = page.getByRole("link", { name: "2026-11-01" });
+    await expect(visitLink).toHaveAttribute(
+      "href",
+      /\/visits#visit-[0-9a-f-]+$/,
+    );
+    await visitLink.click();
+    await expect(page).toHaveURL(/\/visits#visit-/);
+
     await page.goto("/my/visits");
     await expect(
       page.getByRole("cell", { name: `Browser Place ${taxonomySuffix}` }),
     ).toBeVisible();
+
+    // The overview counts the visit and lists it among the recent ones.
+    await page.goto("/my");
+    const summary = page.getByRole("region", { name: "Activity summary" });
+    await expect(
+      summary.getByRole("link", { name: /Visits recorded/ }),
+    ).not.toContainText("—");
+    await expect(
+      page.getByRole("table", { name: "Your most recent visits" }),
+    ).toContainText(`Browser Place ${taxonomySuffix}`);
+    await expect(page.getByText("No activity yet")).toHaveCount(0);
 
     await page.context().clearCookies();
     await page.goto(
@@ -726,9 +746,23 @@ test.describe("authentication boundaries", () => {
     await expect(
       page.getByRole("link", { name: "Visit official website" }),
     ).toHaveAttribute("href", "https://example.com/browser-place");
+    // The address links to the map listing.
     await expect(
-      page.getByRole("link", { name: "View on map" }),
+      page.getByRole("link", {
+        name: /^1 Browser Lane, Browserville, New York, United States/,
+      }),
     ).toHaveAttribute("href", "https://maps.example.com/browser-place");
+    await expect(page.getByText("View on map")).toHaveCount(0);
+    // The details show the type, labelled "Cuisine" only for restaurants.
+    const details = page.locator(".public-place__body dl");
+    await expect(details.locator("dt", { hasText: /^Category$/ })).toHaveCount(
+      0,
+    );
+    await expect(
+      details.locator("div", {
+        has: page.locator("dt", { hasText: /^Type$/ }),
+      }),
+    ).toContainText("Browser-tested place");
     const profileLinks = page.locator(".place-profile-links a");
     await expect(profileLinks).toHaveText(["Yelp", "Instagram"]);
     await expect(profileLinks.first()).toHaveAttribute(
