@@ -159,6 +159,8 @@
 .visit-card {
   border-top: 1px solid var(--border);
   padding: 1.25rem 0;
+  /* A visit linked from the place page clears the sticky header. */
+  scroll-margin-top: 6rem;
 }
 .visit-card > div {
   display: flex;
@@ -1435,6 +1437,17 @@ a.metric-card:hover .metric-card__label {
 
 .public-place__body dd {
   margin: 0;
+}
+
+/* Links in the details read as links: the address, visits, phone, and so on. */
+.public-place__body dd a {
+  text-decoration: underline;
+  text-decoration-color: var(--outline-variant);
+  text-underline-offset: 0.2em;
+}
+
+.public-place__body dd a:hover {
+  text-decoration-color: currentColor;
 }
 
 .auth-shell {
