@@ -41,6 +41,11 @@ export default async function EditAdminPlacePage({
     listActiveLinkLabels(),
   ]);
   if (!place) notFound();
+  // Imported places may sit in the inactive placeholder category, or a
+  // category may have been retired; either way one must be chosen first.
+  const needsCategory = !categories.items.some(
+    ({ id, isActive }) => id === place.categoryId && isActive,
+  );
   return (
     <>
       <PageHeading
@@ -63,7 +68,7 @@ export default async function EditAdminPlacePage({
                 title={`Unpublish ${place.name}?`}
                 triggerLabel="Unpublish"
               />
-            ) : (
+            ) : needsCategory ? null : (
               <form action={publicationAction}>
                 <input name="placeId" type="hidden" value={place.id} />
                 <input name="intent" type="hidden" value="publish" />
@@ -88,7 +93,14 @@ export default async function EditAdminPlacePage({
         <FeedbackBanner>Place created and published.</FeedbackBanner>
       ) : null}
       {query.updated ? <FeedbackBanner>Place updated.</FeedbackBanner> : null}
-      {query.publication ? (
+      {needsCategory ? (
+        <FeedbackBanner tone="error">
+          Choose a category for this place and save before publishing it. Its
+          current category, {place.categoryName}, is not available to the
+          public.
+        </FeedbackBanner>
+      ) : null}
+      {query.publication && query.publication !== "needs-category" ? (
         <FeedbackBanner>Place {query.publication}.</FeedbackBanner>
       ) : null}
       {query.media === "invalid" ? (

@@ -76,7 +76,15 @@ export function PlaceForm({
             id="place-category"
             name="categoryId"
             required
-            defaultValue={place?.categoryId ?? ""}
+            // An inactive category, such as the import placeholder, is not
+            // an option, so the admin must choose one before saving.
+            defaultValue={
+              categories.some(
+                ({ id, isActive }) => id === place?.categoryId && isActive,
+              )
+                ? place?.categoryId
+                : ""
+            }
           >
             <option disabled value="">
               Select category

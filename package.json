@@ -28,6 +28,7 @@
     "auth:bootstrap-admin": "tsx --env-file-if-exists=.env.local src/cli/bootstrap-admin.ts",
     "auth:provision-user": "tsx --env-file-if-exists=.env.local src/cli/provision-user.ts",
     "auth:recover-account": "tsx --env-file-if-exists=.env.local src/cli/recover-account.ts",
+    "places:import": "tsx --env-file-if-exists=.env.local --import ./src/cli/allow-server-only.mjs src/cli/import-places.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
