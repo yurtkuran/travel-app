@@ -581,7 +581,11 @@ test.describe("authentication boundaries", () => {
     await page.context().clearCookies();
     await signIn(page, user.email);
     await page.goto(`${placePath}/business-cards`);
-    await page.getByRole("button", { name: "Remove card 2" }).click();
+    await expect(
+      page.getByRole("button", { name: "Move card 1 earlier" }),
+    ).toBeDisabled();
+    await page.getByRole("button", { name: "More actions for card 2" }).click();
+    await page.getByRole("menuitem", { name: "Remove card" }).click();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Remove card" })

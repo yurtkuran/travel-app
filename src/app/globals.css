@@ -2893,17 +2893,12 @@ a.metric-card:hover .metric-card__label {
   padding: 0;
   list-style: none;
 }
+/* Each card is a .media-card: the image, then the reorder buttons and menu. */
 .business-card-list li {
-  display: grid;
-  gap: 0.5rem;
+  grid-template-rows: auto auto;
   align-content: start;
 }
-.business-card-list__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.business-card-list__actions form {
+.business-card-list .media-card__actions form {
   margin: 0;
 }
 .business-cards {

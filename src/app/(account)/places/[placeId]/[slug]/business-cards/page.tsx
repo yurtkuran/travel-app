@@ -1,9 +1,10 @@
+import { faAnglesLeft, faAnglesRight } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
-import { FormConfirmationDialog } from "@/components/ui/form-confirmation-dialog";
 import { PageHeading } from "@/components/ui/page-heading";
 import { requireCurrentSession } from "@/features/auth/server/session";
 import {
@@ -14,11 +15,8 @@ import { mediaPolicy } from "@/features/media/policy";
 import { GalleryTile, PlaceGallery } from "@/features/media/place-gallery";
 import { getVisitPlace } from "@/features/visits/server/visits";
 
-import {
-  addBusinessCardsAction,
-  deleteBusinessCardAction,
-  moveBusinessCardAction,
-} from "./actions";
+import { addBusinessCardsAction, moveBusinessCardAction } from "./actions";
+import { BusinessCardMenu } from "./business-card-menu";
 
 export default async function PlaceBusinessCardsPage({
   params,
@@ -44,7 +42,6 @@ export default async function PlaceBusinessCardsPage({
   }
   const cards = await listOwnPlaceBusinessCards(session.actor, place.id);
   const room = mediaPolicy.maximumBusinessCardsPerPlace - cards.length;
-  const fields = { placeId: place.id, slug: place.slug };
 
   return (
     <>
@@ -129,58 +126,80 @@ export default async function PlaceBusinessCardsPage({
             >
               <ol className="business-card-list">
                 {cards.map((card, index) => (
-                  <li key={card.id}>
+                  <li className="media-card" key={card.id}>
                     <GalleryTile index={index} sizes="18rem" variant="card" />
-                    <div className="business-card-list__actions">
-                      {index > 0 ? (
-                        <form action={moveBusinessCardAction}>
-                          <input
-                            name="placeId"
-                            type="hidden"
-                            value={place.id}
-                          />
-                          <input name="slug" type="hidden" value={place.slug} />
-                          <input name="cardId" type="hidden" value={card.id} />
-                          <input
-                            name="direction"
-                            type="hidden"
-                            value="earlier"
-                          />
-                          <button
-                            aria-label={`Move card ${index + 1} earlier`}
-                            className="button-secondary"
-                            type="submit"
-                          >
-                            Move earlier
-                          </button>
-                        </form>
+                    <div className="media-card__actions">
+                      {cards.length > 1 ? (
+                        <>
+                          <form action={moveBusinessCardAction}>
+                            <input
+                              name="placeId"
+                              type="hidden"
+                              value={place.id}
+                            />
+                            <input
+                              name="slug"
+                              type="hidden"
+                              value={place.slug}
+                            />
+                            <input
+                              name="cardId"
+                              type="hidden"
+                              value={card.id}
+                            />
+                            <input
+                              name="direction"
+                              type="hidden"
+                              value="earlier"
+                            />
+                            <button
+                              aria-label={`Move card ${index + 1} earlier`}
+                              className="button-secondary button-icon"
+                              disabled={index === 0}
+                              title="Move left"
+                              type="submit"
+                            >
+                              <FontAwesomeIcon icon={faAnglesLeft} />
+                            </button>
+                          </form>
+                          <form action={moveBusinessCardAction}>
+                            <input
+                              name="placeId"
+                              type="hidden"
+                              value={place.id}
+                            />
+                            <input
+                              name="slug"
+                              type="hidden"
+                              value={place.slug}
+                            />
+                            <input
+                              name="cardId"
+                              type="hidden"
+                              value={card.id}
+                            />
+                            <input
+                              name="direction"
+                              type="hidden"
+                              value="later"
+                            />
+                            <button
+                              aria-label={`Move card ${index + 1} later`}
+                              className="button-secondary button-icon"
+                              disabled={index === cards.length - 1}
+                              title="Move right"
+                              type="submit"
+                            >
+                              <FontAwesomeIcon icon={faAnglesRight} />
+                            </button>
+                          </form>
+                        </>
                       ) : null}
-                      {index < cards.length - 1 ? (
-                        <form action={moveBusinessCardAction}>
-                          <input
-                            name="placeId"
-                            type="hidden"
-                            value={place.id}
-                          />
-                          <input name="slug" type="hidden" value={place.slug} />
-                          <input name="cardId" type="hidden" value={card.id} />
-                          <input name="direction" type="hidden" value="later" />
-                          <button
-                            aria-label={`Move card ${index + 1} later`}
-                            className="button-secondary"
-                            type="submit"
-                          >
-                            Move later
-                          </button>
-                        </form>
-                      ) : null}
-                      <FormConfirmationDialog
-                        action={deleteBusinessCardAction}
-                        confirmLabel="Remove card"
-                        description="This permanently deletes the card image."
-                        fields={{ ...fields, cardId: card.id }}
-                        title={`Remove card ${index + 1}?`}
-                        triggerLabel={`Remove card ${index + 1}`}
+                      <BusinessCardMenu
+                        cardId={card.id}
+                        name={`card ${index + 1}`}
+                        placeId={place.id}
+                        slug={place.slug}
                       />
                     </div>
                   </li>
