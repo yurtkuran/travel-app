@@ -35,7 +35,7 @@ export default async function AdminPlacesPage({
     pageSize: 20,
     q,
     sort: sort as "name" | "name_desc" | "recent",
-    status: status as "all" | "published" | "unpublished",
+    status: status as "all" | "published" | "unpublished" | "needs_category",
   });
   return (
     <>
@@ -60,6 +60,7 @@ export default async function AdminPlacesPage({
             <option value="all">All statuses</option>
             <option value="published">Published</option>
             <option value="unpublished">Unpublished</option>
+            <option value="needs_category">Needs a category</option>
           </select>
         </div>
         <div className="form-field">

@@ -4,7 +4,11 @@ import type postgres from "postgres";
 import { z } from "zod";
 
 import { getSqlClient } from "@/db/client";
-import { requireCapability, type Actor } from "@/features/auth/permissions";
+import {
+  hasCapability,
+  requireCapability,
+  type Actor,
+} from "@/features/auth/permissions";
 import { MediaValidationError } from "@/features/media/policy";
 
 import {
@@ -71,7 +75,6 @@ async function getCapabilities(
         on dimension.id = capability.rating_dimension_id
        and dimension.is_active
      where place.id = ${placeId}
-       and place.status = 'published'
      order by dimension.display_order, dimension.name
   `;
 }
@@ -185,8 +188,11 @@ export async function createVisit(
   return storeVisitPhotos(prepared, () =>
     getSqlClient().begin(async (transaction) => {
       const dimensions = await getCapabilities(transaction, placeId);
+      // Admins may also log visits to places that are not published yet,
+      // such as imported drafts awaiting review.
+      const anyStatus = hasCapability(actor.role, "places.manageAny");
       const [exists] = await transaction<{ exists: boolean }[]>`
-      select exists(select 1 from places where id = ${placeId} and status = 'published') as exists
+      select exists(select 1 from places where id = ${placeId} and (status = 'published' or ${anyStatus})) as exists
     `;
       if (!exists?.exists) throw new VisitError("Published place not found");
       validateRatings(input.ratings, dimensions);

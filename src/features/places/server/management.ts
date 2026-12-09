@@ -16,6 +16,7 @@ import {
   replaceLabelledLinks,
 } from "@/features/places/server/links";
 import { isSafePublicHttpsUrl } from "@/features/places/server/urls";
+import { placeholderCategory } from "@/features/taxonomy/placeholder";
 
 type Transaction = import("postgres").TransactionSql<Record<string, never>>;
 
@@ -87,7 +88,7 @@ const managedPlaceListSchema = z.object({
     .default("recent")
     .catch("recent"),
   status: z
-    .enum(["all", "published", "unpublished"])
+    .enum(["all", "published", "unpublished", "needs_category"])
     .default("all")
     .catch("all"),
 });
@@ -127,6 +128,13 @@ export class PlaceManagementError extends Error {
     this.name = "PlaceManagementError";
   }
 }
+/** A place cannot be published while its category is inactive. */
+export class PlaceCategoryRequiredError extends PlaceManagementError {
+  constructor() {
+    super("Choose an active category before publishing this place");
+    this.name = "PlaceCategoryRequiredError";
+  }
+}
 const slugify = (value: string) =>
   value
     .normalize("NFKD")
@@ -140,10 +148,12 @@ async function validateTaxonomy(
   transaction: import("postgres").TransactionSql<Record<string, never>>,
   cityId: string,
   categoryId: string,
+  allowPlaceholderCategory = false,
 ) {
+  const placeholder = allowPlaceholderCategory ? placeholderCategory.id : null;
   const [row] = await transaction<
     { valid: boolean }[]
-  >`select exists(select 1 from cities where id = ${cityId} and is_active) and exists(select 1 from categories where id = ${categoryId} and is_active) as valid`;
+  >`select exists(select 1 from cities where id = ${cityId} and is_active) and exists(select 1 from categories where id = ${categoryId} and (is_active or id = ${placeholder})) as valid`;
   if (!row?.valid)
     throw new PlaceManagementError("Select an active city and category");
 }
@@ -184,7 +194,11 @@ export async function listManagedPlaces(
   const offset = (input.page - 1) * input.pageSize;
   const sql = getSqlClient();
   const statusFilter = () =>
-    input.status === "all" ? sql`` : sql`and p.status = ${input.status}`;
+    input.status === "all"
+      ? sql``
+      : input.status === "needs_category"
+        ? sql`and not category.is_active`
+        : sql`and p.status = ${input.status}`;
   const order =
     input.sort === "name"
       ? sql`p.name, p.id`
@@ -261,26 +275,40 @@ async function syncPrimaryLinks(
   }
 }
 
+/**
+ * Creates a place as an admin. It is published at once unless `publish` is
+ * false, which leaves it unpublished for review, as imports do. Imports may
+ * also use the placeholder category, which only unpublished places can have.
+ */
 export async function createCanonicalPlace(
   actor: Actor,
   raw: CanonicalPlaceInput,
+  {
+    allowPlaceholderCategory = false,
+    publish = true,
+  }: { allowPlaceholderCategory?: boolean; publish?: boolean } = {},
 ) {
   requireCapability(actor, "places.manageAny");
   requireCapability(actor, "places.publish");
   const input = canonicalPlaceSchema.parse(raw);
   return getSqlClient().begin(async (transaction) => {
-    await validateTaxonomy(transaction, input.cityId, input.categoryId);
+    await validateTaxonomy(
+      transaction,
+      input.cityId,
+      input.categoryId,
+      allowPlaceholderCategory && !publish,
+    );
     const slug = slugify(input.name);
     const [place] = await transaction<
       { id: string }[]
-    >`insert into places (name, slug, city_id, category_id, description, type_label, street_address, address_line_2, address_city, postal_code, latitude, longitude, phone, status, created_by_user_id, updated_by_user_id, published_by_user_id, published_at) values (${input.name}, ${slug}, ${input.cityId}, ${input.categoryId}, ${input.description}, ${input.typeLabel}, ${input.streetAddress}, ${input.addressLine2}, ${input.addressCity}, ${input.postalCode}, ${input.latitude}, ${input.longitude}, ${input.phone}, 'published', ${actor.id}, ${actor.id}, ${actor.id}, now()) returning id`;
+    >`insert into places (name, slug, city_id, category_id, description, type_label, street_address, address_line_2, address_city, postal_code, latitude, longitude, phone, status, created_by_user_id, updated_by_user_id, published_by_user_id, published_at) values (${input.name}, ${slug}, ${input.cityId}, ${input.categoryId}, ${input.description}, ${input.typeLabel}, ${input.streetAddress}, ${input.addressLine2}, ${input.addressCity}, ${input.postalCode}, ${input.latitude}, ${input.longitude}, ${input.phone}, ${publish ? "published" : "unpublished"}, ${actor.id}, ${actor.id}, ${publish ? actor.id : null}, ${publish ? new Date().toISOString() : null}) returning id`;
     if (!place) throw new Error("Place creation did not return a record");
     await syncPrimaryLinks(transaction, place.id, input);
     await replaceLabelledLinks(transaction, place.id, input.links ?? [], {
       actorId: actor.id,
       share: true,
     });
-    await transaction`insert into audit_events (actor_type, actor_user_id, action, target_type, target_id) values ('user', ${actor.id}, 'place.created_published', 'place', ${place.id})`;
+    await transaction`insert into audit_events (actor_type, actor_user_id, action, target_type, target_id) values ('user', ${actor.id}, ${publish ? "place.created_published" : "place.created_unpublished"}, 'place', ${place.id})`;
     return { id: place.id, slug };
   });
 }
@@ -347,6 +375,18 @@ export async function setPlacePublication(
   await getSqlClient().begin(async (transaction) => {
     const expected = publish ? "unpublished" : "published";
     const next = publish ? "published" : "unpublished";
+    if (publish) {
+      // A place must be in an active category, not the import placeholder,
+      // before the public can see it.
+      const [place] = await transaction<{ categoryActive: boolean }[]>`
+        select category.is_active as "categoryActive"
+          from places p join categories category on category.id = p.category_id
+         where p.id = ${placeId}
+      `;
+      if (place && !place.categoryActive) {
+        throw new PlaceCategoryRequiredError();
+      }
+    }
     const result =
       await transaction`update places set status=${next}, published_by_user_id=${publish ? actor.id : null}, published_at=${publish ? new Date().toISOString() : null}, updated_by_user_id=${actor.id}, updated_at=now() where id=${placeId} and status=${expected}`;
     if (!result.count)

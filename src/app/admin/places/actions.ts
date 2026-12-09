@@ -18,6 +18,7 @@ import {
 import {
   createCanonicalPlace,
   setPlacePublication,
+  PlaceCategoryRequiredError,
   updateCanonicalPlace,
   updatePlaceLinks,
 } from "@/features/places/server/management";
@@ -74,7 +75,14 @@ export async function publicationAction(formData: FormData) {
   const session = await requireAdminSession();
   const id = String(formData.get("placeId") ?? "");
   const publish = formData.get("intent") === "publish";
-  await setPlacePublication(session.actor, id, publish);
+  try {
+    await setPlacePublication(session.actor, id, publish);
+  } catch (error) {
+    if (error instanceof PlaceCategoryRequiredError) {
+      redirect(`/admin/places/${id}?publication=needs-category`);
+    }
+    throw error;
+  }
   revalidatePath("/admin/places");
   redirect(
     `/admin/places/${id}?publication=${publish ? "published" : "unpublished"}`,
