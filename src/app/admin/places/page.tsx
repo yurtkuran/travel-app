@@ -4,6 +4,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Pagination } from "@/components/ui/pagination";
+import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { requireAdminSession } from "@/features/auth/server/session";
 import {
@@ -22,6 +23,7 @@ export default async function AdminPlacesPage({
     page?: string | string[];
     q?: string | string[];
     sort?: string | string[];
+    deleted?: string;
     status?: string | string[];
   }>;
 }) {
@@ -35,7 +37,8 @@ export default async function AdminPlacesPage({
     pageSize: 20,
     q,
     sort: sort as "name" | "name_desc" | "recent",
-    status: status as "all" | "published" | "unpublished" | "needs_category",
+    status: status as
+      "all" | "archived" | "needs_category" | "published" | "unpublished",
   });
   return (
     <>
@@ -45,10 +48,11 @@ export default async function AdminPlacesPage({
             Add place
           </Link>
         }
-        description="Search, filter, edit, publish, and archive canonical place records while preserving private provenance."
+        description="Search, filter, edit, publish, archive, and delete canonical place records while preserving private provenance."
         eyebrow="Repository"
         title="Manage places"
       />
+      {query.deleted ? <FeedbackBanner>Place deleted.</FeedbackBanner> : null}
       <form className="list-toolbar">
         <div className="form-field">
           <label htmlFor="place-search">Search places</label>
@@ -61,6 +65,7 @@ export default async function AdminPlacesPage({
             <option value="published">Published</option>
             <option value="unpublished">Unpublished</option>
             <option value="needs_category">Needs a category</option>
+            <option value="archived">Archived</option>
           </select>
         </div>
         <div className="form-field">
@@ -97,7 +102,13 @@ export default async function AdminPlacesPage({
                 key: "status",
                 render: (place) => (
                   <StatusBadge
-                    tone={place.status === "published" ? "positive" : "warning"}
+                    tone={
+                      place.status === "published"
+                        ? "positive"
+                        : place.status === "archived"
+                          ? "neutral"
+                          : "warning"
+                    }
                   >
                     {place.status}
                   </StatusBadge>

@@ -802,6 +802,48 @@ test.describe("authentication boundaries", () => {
       page.getByRole("heading", { name: `Browser Place ${taxonomySuffix}` }),
     ).toBeVisible();
 
+    // A place with other people's history can't be deleted, only archived.
+    const lifecycleMenu = page.getByRole("button", {
+      name: `More actions for Browser Place ${taxonomySuffix}`,
+    });
+    await page.goto(`/admin/places/${browserSubmissionId}`);
+    await lifecycleMenu.click();
+    await page.getByRole("menuitem", { name: "Delete place" }).click();
+    const blocked = page.getByRole("dialog", {
+      name: "This place can't be deleted",
+    });
+    await expect(blocked).toContainText(
+      "it is still published (unpublish it first)",
+    );
+    await expect(blocked).toContainText("another person submitted it");
+    await page.keyboard.press("Escape");
+    await lifecycleMenu.click();
+    await page.getByRole("menuitem", { name: "Archive place" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Archive place" })
+      .click();
+    await expect(page).toHaveURL(/lifecycle=archived$/);
+    await expect(page.getByRole("button", { name: "Unpublish" })).toHaveCount(
+      0,
+    );
+    await page.goto(publicPath);
+    await expect(
+      page.getByRole("heading", {
+        name: "This place is not in the archive.",
+      }),
+    ).toBeVisible();
+    await page.goto(`/admin/places/${browserSubmissionId}`);
+    await lifecycleMenu.click();
+    await page.getByRole("menuitem", { name: "Restore place" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Restore place" })
+      .click();
+    await expect(page).toHaveURL(/lifecycle=restored$/);
+    await page.getByRole("button", { name: "Republish" }).click();
+    await expect(page).toHaveURL(/publication=published$/);
+
     await page.goto(
       `/admin/places?q=${encodeURIComponent(`Browser Place ${taxonomySuffix}`)}&status=published&sort=name`,
     );
