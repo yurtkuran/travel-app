@@ -472,6 +472,17 @@ test.describe("authentication boundaries", () => {
       page.getByRole("cell", { name: `Browser Place ${taxonomySuffix}` }),
     ).toBeVisible();
 
+    // The overview counts the visit and lists it among the recent ones.
+    await page.goto("/my");
+    const summary = page.getByRole("region", { name: "Activity summary" });
+    await expect(
+      summary.getByRole("link", { name: /Visits recorded/ }),
+    ).not.toContainText("—");
+    await expect(
+      page.getByRole("table", { name: "Your most recent visits" }),
+    ).toContainText(`Browser Place ${taxonomySuffix}`);
+    await expect(page.getByText("No activity yet")).toHaveCount(0);
+
     await page.context().clearCookies();
     await page.goto(
       `/places/${browserSubmissionId}/browser-place-${taxonomySuffix}`,
