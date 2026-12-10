@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import sharp from "sharp";
 
 import { GET as getMediaRoute } from "@/app/media/[...key]/route";
@@ -8,17 +8,26 @@ import { mediaPolicy, MediaValidationError } from "@/features/media/policy";
 import {
   deletePlaceMedia,
   listPlaceMedia,
+  mediaVisibility,
   reorderPlaceMedia,
   replacePlaceMedia,
   updatePlaceMediaDetails,
   uploadPlaceMedia,
 } from "@/features/media/server/media";
 import { setPlacePublication } from "@/features/places/server/management";
+import { createPlaceDraft } from "@/features/places/server/submissions";
 import {
   createTestCity,
   createTestPlace,
   createTestUser,
+  seededTaxonomy,
 } from "../factories/database";
+
+// The media route asks for the viewer only for unpublished images; these
+// tests request them anonymously.
+vi.mock("@/features/auth/server/session", () => ({
+  getCurrentSession: async () => null,
+}));
 
 const sql = getSqlClient();
 let admin: Actor;
@@ -216,6 +225,62 @@ describe("place media lifecycle", () => {
     await setPlacePublication(admin, placeId, true);
 
     expect((await mediaResponse("../../private.webp")).status).toBe(404);
+  });
+  test("lets a submitter add images until review and keeps them private", async () => {
+    const other: Actor = { id: admin.id, role: "user" };
+    const draft = await createPlaceDraft(
+      user,
+      {
+        categoryId: seededTaxonomy.categories.restaurant,
+        cityId,
+        name: "Image draft",
+      },
+      "draft",
+    );
+    try {
+      await uploadPlaceMedia(user, draft.id, {
+        altText: "The storefront",
+        caption: "",
+        contents: await image(120),
+        isDecorative: false,
+        mimeType: "image/png",
+      });
+      await sql`update places set status = 'pending_review' where id = ${draft.id}`;
+      await uploadPlaceMedia(user, draft.id, {
+        altText: "",
+        caption: "",
+        contents: await image(140),
+        isDecorative: true,
+        mimeType: "image/png",
+      });
+      const items = await listPlaceMedia(draft.id, "all");
+      expect(items).toHaveLength(2);
+      const key = items[0]!.storageKey;
+
+      const visibleTo = (actor: Actor | null) =>
+        mediaVisibility(key, async () => actor);
+      expect(await visibleTo(user)).toBe("private");
+      expect(await visibleTo(admin)).toBe("private");
+      expect(await visibleTo(other)).toBeNull();
+      expect(await visibleTo(null)).toBeNull();
+      expect((await mediaResponse(key)).status).toBe(404);
+
+      await sql`update places set status = 'rejected' where id = ${draft.id}`;
+      await expect(
+        uploadPlaceMedia(user, draft.id, {
+          altText: "Too late",
+          caption: "",
+          contents: await image(160),
+          isDecorative: false,
+          mimeType: "image/png",
+        }),
+      ).rejects.toBeInstanceOf(MediaValidationError);
+    } finally {
+      for (const item of await listPlaceMedia(draft.id, "all"))
+        await deletePlaceMedia(admin, draft.id, item.id);
+      await sql`delete from audit_events where target_type = 'place' and target_id = ${draft.id}`;
+      await sql`delete from places where id = ${draft.id}`;
+    }
   });
   test("reorders and deletes media records with their files", async () => {
     await uploadPlaceMedia(admin, placeId, {

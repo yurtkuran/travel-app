@@ -3,7 +3,18 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import type { Actor } from "@/features/auth/permissions";
 import { requireCurrentSession } from "@/features/auth/server/session";
+import {
+  mediaPolicy,
+  MediaValidationError,
+  validateMediaUploadMetadata,
+} from "@/features/media/policy";
+import {
+  deletePlaceMedia,
+  uploadPlaceMedia,
+} from "@/features/media/server/media";
+import { placeProfileLinks } from "@/features/places/links";
 import type { SubmissionActionState } from "@/features/places/submission-action-state";
 import { linksFromFormData } from "@/features/places/server/links";
 import {
@@ -15,23 +26,100 @@ import {
 } from "@/features/places/server/submissions";
 
 function submissionInput(formData: FormData) {
+  const text = (name: string) => String(formData.get(name) ?? "");
   return {
-    addressCity: String(formData.get("addressCity") ?? ""),
-    addressLine2: String(formData.get("addressLine2") ?? ""),
-    categoryId: String(formData.get("categoryId") ?? ""),
-    cityId: String(formData.get("cityId") ?? ""),
-    description: String(formData.get("description") ?? ""),
+    addressCity: text("addressCity"),
+    addressLine2: text("addressLine2"),
+    categoryId: text("categoryId"),
+    cityId: text("cityId"),
+    description: text("description"),
     links: linksFromFormData(formData),
-    name: String(formData.get("name") ?? ""),
-    phone: String(formData.get("phone") ?? ""),
-    postalCode: String(formData.get("postalCode") ?? ""),
-    recommendedOn: String(formData.get("recommendedOn") ?? ""),
-    sourceName: String(formData.get("sourceName") ?? ""),
-    sourceUrl: String(formData.get("sourceUrl") ?? ""),
-    streetAddress: String(formData.get("streetAddress") ?? ""),
-    submissionNotes: String(formData.get("submissionNotes") ?? ""),
-    typeLabel: String(formData.get("typeLabel") ?? ""),
+    mapListing: text("mapListing"),
+    name: text("name"),
+    officialWebsite: text("officialWebsite"),
+    phone: text("phone"),
+    postalCode: text("postalCode"),
+    recommendedOn: text("recommendedOn"),
+    sourceName: text("sourceName"),
+    sourceUrl: text("sourceUrl"),
+    streetAddress: text("streetAddress"),
+    submissionNotes: text("submissionNotes"),
+    typeLabel: text("typeLabel"),
+    ...Object.fromEntries(placeProfileLinks.map(({ key }) => [key, text(key)])),
   };
+}
+
+interface NewImage {
+  altText: string;
+  contents: Buffer;
+  isDecorative: boolean;
+  mimeType: string;
+}
+
+/**
+ * The chosen image files with their alternative text, checked before anything
+ * is saved so a bad image never leaves a half-saved submission.
+ */
+async function newImages(formData: FormData): Promise<NewImage[] | string> {
+  const files = formData
+    .getAll("images")
+    .filter((value): value is File => value instanceof File && value.size > 0);
+  if (files.length > mediaPolicy.maximumImagesPerSubmissionSave) {
+    return `Add at most ${mediaPolicy.maximumImagesPerSubmissionSave} images at a time`;
+  }
+  const images: NewImage[] = [];
+  for (const [index, file] of files.entries()) {
+    const isDecorative = formData.get(`imageDecorative:${index}`) === "on";
+    const altText = isDecorative
+      ? ""
+      : String(formData.get(`imageAlt:${index}`) ?? "").trim();
+    try {
+      validateMediaUploadMetadata({ size: file.size, type: file.type });
+    } catch (error) {
+      if (error instanceof MediaValidationError)
+        return `${file.name}: ${error.message}`;
+      throw error;
+    }
+    if (!isDecorative && !altText)
+      return `${file.name}: describe the image, or mark it decorative`;
+    if (altText.length > 500)
+      return `${file.name}: alternative text must be 500 characters or fewer`;
+    images.push({
+      altText,
+      contents: Buffer.from(await file.arrayBuffer()),
+      isDecorative,
+      mimeType: file.type,
+    });
+  }
+  return images;
+}
+
+/**
+ * Removes the images marked for removal, then adds the new ones. Returns how
+ * many changes failed, such as an image the processor could not read.
+ */
+async function applyImageChanges(
+  actor: Actor,
+  placeId: string,
+  removals: string[],
+  images: NewImage[],
+) {
+  let failed = 0;
+  for (const mediaId of removals) {
+    try {
+      await deletePlaceMedia(actor, placeId, mediaId);
+    } catch {
+      failed += 1;
+    }
+  }
+  for (const image of images) {
+    try {
+      await uploadPlaceMedia(actor, placeId, { ...image, caption: "" });
+    } catch {
+      failed += 1;
+    }
+  }
+  return failed;
 }
 
 function validationState(
@@ -54,6 +142,16 @@ function validationState(
   };
 }
 
+const imageError = (
+  previous: SubmissionActionState,
+  message: string,
+): SubmissionActionState => ({
+  fieldErrors: { images: message },
+  message: "Review the highlighted fields and try again.",
+  revision: previous.revision + 1,
+  status: "error",
+});
+
 export async function createSubmissionAction(
   previous: SubmissionActionState,
   formData: FormData,
@@ -61,12 +159,19 @@ export async function createSubmissionAction(
   const session = await requireCurrentSession("/my/submissions/new");
   const intent: SubmissionIntent =
     formData.get("intent") === "submit" ? "submit" : "draft";
-  const parsed = placeDraftSchema.safeParse(submissionInput(formData));
+  const input = submissionInput(formData);
+  const parsed = placeDraftSchema.safeParse(input);
   if (!parsed.success) return validationState(previous, parsed.error);
+  const images = await newImages(formData);
+  if (typeof images === "string") return imageError(previous, images);
 
   let result: Awaited<ReturnType<typeof createPlaceDraft>>;
   try {
-    result = await createPlaceDraft(session.actor, parsed.data, intent);
+    result = await createPlaceDraft(
+      session.actor,
+      { ...input, links: parsed.data.links },
+      intent,
+    );
   } catch (error) {
     return {
       fieldErrors:
@@ -81,9 +186,10 @@ export async function createSubmissionAction(
       status: "error",
     };
   }
+  const failed = await applyImageChanges(session.actor, result.id, [], images);
 
   redirect(
-    `/my/submissions/${result.id}?created=${result.status === "draft" ? "draft" : "submitted"}`,
+    `/my/submissions/${result.id}?created=${result.status === "draft" ? "draft" : "submitted"}${failed ? `&images=${failed}` : ""}`,
   );
 }
 
@@ -105,15 +211,22 @@ export async function updateSubmissionAction(
   }
   const intent: SubmissionIntent =
     formData.get("intent") === "submit" ? "submit" : "draft";
-  const parsed = placeDraftSchema.safeParse(submissionInput(formData));
+  const input = submissionInput(formData);
+  const parsed = placeDraftSchema.safeParse(input);
   if (!parsed.success) return validationState(previous, parsed.error);
+  const images = await newImages(formData);
+  if (typeof images === "string") return imageError(previous, images);
+  const removals = formData
+    .getAll("removeImage")
+    .map(String)
+    .filter((id) => z.uuid().safeParse(id).success);
 
   let result: Awaited<ReturnType<typeof updatePlaceDraft>>;
   try {
     result = await updatePlaceDraft(
       session.actor,
       submissionId,
-      parsed.data,
+      { ...input, links: parsed.data.links },
       intent,
     );
   } catch (error) {
@@ -130,8 +243,14 @@ export async function updateSubmissionAction(
       status: "error",
     };
   }
+  const failed = await applyImageChanges(
+    session.actor,
+    result.id,
+    removals,
+    images,
+  );
 
   redirect(
-    `/my/submissions/${result.id}?updated=${result.status === "draft" ? "draft" : result.wasPending ? "pending" : "submitted"}`,
+    `/my/submissions/${result.id}?updated=${result.status === "draft" ? "draft" : result.wasPending ? "pending" : "submitted"}${failed ? `&images=${failed}` : ""}`,
   );
 }

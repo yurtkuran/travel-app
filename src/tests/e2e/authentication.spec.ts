@@ -383,6 +383,26 @@ test.describe("authentication boundaries", () => {
     await page
       .getByLabel("Submission notes")
       .fill("Private provenance for the submitter and administrators.");
+    await page
+      .getByLabel("Official website")
+      .fill("www.example.com/browser-place");
+    await page.getByLabel("Add images (optional)").setInputFiles({
+      buffer: await sharp({
+        create: {
+          background: { alpha: 1, b: 60, g: 120, r: 200 },
+          channels: 4,
+          height: 480,
+          width: 640,
+        },
+      })
+        .png()
+        .toBuffer(),
+      mimeType: "image/png",
+      name: "submission.png",
+    });
+    await page
+      .getByLabel("Alternative text", { exact: true })
+      .fill("The browser place sign");
     await page.getByRole("button", { name: "Save draft" }).click();
 
     await expect(page).toHaveURL(
@@ -393,6 +413,16 @@ test.describe("authentication boundaries", () => {
       "private draft was saved",
     );
     await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Official website" }),
+    ).toHaveAttribute("href", "https://www.example.com/browser-place");
+    // The unpublished image is served privately to its submitter.
+    const submittedImage = page.getByRole("img", {
+      name: "The browser place sign",
+    });
+    await expect(submittedImage).toBeVisible();
+    const imageSource = await submittedImage.getAttribute("src");
+    expect((await page.request.get(imageSource!)).status()).toBe(200);
     await page.getByRole("link", { name: "Edit draft" }).click();
     await expect(page).toHaveURL(/\?edit=true$/);
     await expect(page.getByLabel("Source", { exact: true })).toHaveValue(
@@ -440,6 +470,7 @@ test.describe("authentication boundaries", () => {
     // A pending submission can still be corrected without leaving the queue.
     await page.getByRole("link", { name: "Edit submission" }).click();
     await page.getByLabel("Postal code").fill("10014");
+    await page.getByLabel("Remove image 1").check();
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page).toHaveURL(/\?updated=pending$/);
     await expect(page.getByRole("status")).toContainText(
@@ -449,6 +480,9 @@ test.describe("authentication boundaries", () => {
       page.getByText("Pending review", { exact: true }),
     ).toBeVisible();
     await expect(page.getByText("10014", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "The browser place sign" }),
+    ).toHaveCount(0);
   });
 
   test("allows an administrator to publish without exposing provenance", async ({
@@ -1006,6 +1040,18 @@ test.describe("authentication boundaries", () => {
       .filter({ hasText: `Browser Place ${taxonomySuffix}` });
     await expect(repositoryRow).toContainText("published");
     await expect(page.getByText("Page 1 of 1 · 1 total")).toBeVisible();
+
+    // Filters apply as they change; there is no Apply button.
+    await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
+    await page.getByLabel("Status").selectOption("pending_review");
+    await expect(page).toHaveURL(/status=pending_review/);
+    await expect(repositoryRow).toHaveCount(0);
+    await page.getByLabel("Status").selectOption("all");
+    await expect(page).toHaveURL(/status=all/);
+    await page.getByLabel("Search places").fill("no place has this name");
+    await expect(page).toHaveURL(/q=no\+place\+has\+this\+name/);
+    await expect(repositoryRow).toHaveCount(0);
+    await expect(page.getByLabel("Search places")).toBeFocused();
   });
 
   test("uploads, publishes, and removes optimized place media", async ({

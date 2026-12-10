@@ -9,7 +9,13 @@ import {
   getOwnSubmission,
   listSubmissionTaxonomy,
 } from "@/features/places/server/submissions";
+import { listPlaceMedia, thumbnailUrl } from "@/features/media/server/media";
 import { PlaceLinkList } from "@/features/places/place-link-list";
+import {
+  primaryLinkEntries,
+  PrimaryLinkList,
+} from "@/features/places/primary-link-list";
+import { SubmissionImageGrid } from "@/features/places/submission-image-grid";
 import { ProvenanceForm } from "@/features/places/provenance-form";
 import { SubmissionStatus } from "@/features/places/submission-status";
 
@@ -33,6 +39,7 @@ export default async function SubmissionPage({
   searchParams: Promise<{
     created?: string | string[];
     edit?: string | string[];
+    images?: string | string[];
     updated?: string | string[];
   }>;
 }) {
@@ -58,6 +65,8 @@ export default async function SubmissionPage({
       : editable
         ? "Edit submission"
         : "Edit how you found it";
+  const images = await listPlaceMedia(submission.id, "all");
+  const failedImages = typeof query.images === "string" ? query.images : null;
   const [taxonomy, labels] = editing
     ? await Promise.all([
         listSubmissionTaxonomy(session.actor),
@@ -102,6 +111,17 @@ export default async function SubmissionPage({
           </FeedbackBanner>
         </div>
       ) : null}
+      {failedImages ? (
+        <div className="content-feedback">
+          <FeedbackBanner tone="error">
+            {failedImages === "1"
+              ? "One image change could not be saved."
+              : `${failedImages} image changes could not be saved.`}{" "}
+            Check that each image is a readable JPEG, PNG, or WebP file and try
+            again.
+          </FeedbackBanner>
+        </div>
+      ) : null}
       {submission.moderationReason ? (
         <div className="content-feedback">
           <FeedbackBanner title="Administrator decision" tone="error">
@@ -121,6 +141,12 @@ export default async function SubmissionPage({
         <SubmissionForm
           categories={taxonomy.categories}
           cities={taxonomy.cities}
+          images={images.map((image) => ({
+            altText: image.altText,
+            id: image.id,
+            isDecorative: image.isDecorative,
+            thumbnailUrl: thumbnailUrl(image.storageKey),
+          }))}
           labels={labels}
           submission={submission}
         />
@@ -139,6 +165,26 @@ export default async function SubmissionPage({
               <Detail label="Address city" value={submission.addressCity} />
               <Detail label="Postal code" value={submission.postalCode} />
               <Detail label="Phone number" value={submission.phone} />
+              <div className="detail-item">
+                <dt>Website and profiles</dt>
+                <dd>
+                  {primaryLinkEntries(submission).length ? (
+                    <PrimaryLinkList place={submission} />
+                  ) : (
+                    "Not provided"
+                  )}
+                </dd>
+              </div>
+              <div className="detail-item">
+                <dt>Images</dt>
+                <dd>
+                  {images.length ? (
+                    <SubmissionImageGrid images={images} />
+                  ) : (
+                    "Not provided"
+                  )}
+                </dd>
+              </div>
               <div className="detail-item">
                 <dt>Links</dt>
                 <dd>

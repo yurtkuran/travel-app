@@ -67,6 +67,38 @@ export async function isPublishedMediaKey(storageKey: string) {
   return result?.visible ?? false;
 }
 
+/**
+ * Who may see an image: everyone when it is published on a published place;
+ * otherwise only administrators and the place's submitter, so images on
+ * submissions and unpublished places stay private.
+ */
+export async function mediaVisibility(
+  storageKey: string,
+  getActor: () => Promise<Actor | null>,
+): Promise<"public" | "private" | null> {
+  if (await isPublishedMediaKey(storageKey)) return "public";
+  // Only look up the viewer for images that are not public.
+  const actor = await getActor();
+  if (!actor) return null;
+  const displayKey = storageKey.replace(/\/thumbnail\.webp$/, "/display.webp");
+  if (!displayKey.endsWith("/display.webp")) return null;
+  const [place] = await getSqlClient()<
+    { createdByUserId: string | null; submittedByUserId: string | null }[]
+  >`
+    select places.created_by_user_id as "createdByUserId",
+           places.submitted_by_user_id as "submittedByUserId"
+      from media
+      join places on places.id = media.place_id
+     where media.storage_key = ${displayKey}
+  `;
+  if (!place) return null;
+  const allowed =
+    hasCapability(actor.role, "places.manageAny") ||
+    place.submittedByUserId === actor.id ||
+    place.createdByUserId === actor.id;
+  return allowed ? "private" : null;
+}
+
 /** An image needs alternative text, or is decorative, but not both. */
 function assertAccessibleText({
   altText,
@@ -100,8 +132,9 @@ async function assertCanManage(actor: Actor, placeId: string) {
   `;
   if (!place) throw new MediaValidationError("Place not found");
   const admin = hasCapability(actor.role, "places.manageAny");
+  // A submitter manages a submission's images until it is reviewed.
   const ownsDraft =
-    place.status === "draft" &&
+    (place.status === "draft" || place.status === "pending_review") &&
     (place.createdByUserId === actor.id ||
       place.submittedByUserId === actor.id);
   if (!admin && !ownsDraft) {

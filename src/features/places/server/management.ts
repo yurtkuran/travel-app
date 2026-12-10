@@ -89,10 +89,32 @@ const managedPlaceListSchema = z.object({
     .default("recent")
     .catch("recent"),
   status: z
-    .enum(["all", "published", "unpublished", "needs_category", "archived"])
+    .enum([
+      "all",
+      "published",
+      "unpublished",
+      "pending_review",
+      "needs_category",
+      "archived",
+    ])
     .default("all")
     .catch("all"),
 });
+/** The fixed links: website, map listing, and review and social pages. */
+export const primaryLinkFields = {
+  mapListing: optionalHttpsUrl,
+  officialWebsite: optionalHttpsUrl,
+  facebook: profileUrl("facebook"),
+  instagram: profileUrl("instagram"),
+  linkedin: profileUrl("linkedin"),
+  yelp: profileUrl("yelp"),
+  youtube: profileUrl("youtube"),
+};
+export type PrimaryLinkUrls = PlaceProfileUrls & {
+  mapListing: string | null;
+  officialWebsite: string | null;
+};
+
 export const canonicalPlaceSchema = z
   .object({
     addressCity: optional(120),
@@ -104,18 +126,12 @@ export const canonicalPlaceSchema = z
     // Omitted links leave the stored labelled links unchanged.
     links: placeLinksSchema.optional(),
     longitude: optionalCoordinate(-180, 180),
-    mapListing: optionalHttpsUrl,
     name: z.string().trim().min(1).max(160),
-    officialWebsite: optionalHttpsUrl,
     phone: optional(50),
     postalCode: optional(32),
     streetAddress: optional(200),
     typeLabel: optional(120),
-    facebook: profileUrl("facebook"),
-    instagram: profileUrl("instagram"),
-    linkedin: profileUrl("linkedin"),
-    yelp: profileUrl("yelp"),
-    youtube: profileUrl("youtube"),
+    ...primaryLinkFields,
   })
   .refine((value) => Boolean(value.latitude) === Boolean(value.longitude), {
     message: "Latitude and longitude must be supplied together",
@@ -194,15 +210,17 @@ export async function listManagedPlaces(
   const input = managedPlaceListSchema.parse(rawInput);
   const offset = (input.page - 1) * input.pageSize;
   const sql = getSqlClient();
-  // Archived places show only when asked for; "all" means active ones.
+  // Archived places show only when asked for; "all" means active ones,
+  // including submissions waiting for review. Private drafts never show.
   const statusFilter = () =>
-    input.status === "archived"
-      ? sql`p.status = 'archived'`
-      : input.status === "published" || input.status === "unpublished"
-        ? sql`p.status = ${input.status}`
-        : input.status === "needs_category"
-          ? sql`p.status in ('published', 'unpublished') and not category.is_active`
-          : sql`p.status in ('published', 'unpublished')`;
+    input.status === "archived" ||
+    input.status === "published" ||
+    input.status === "unpublished" ||
+    input.status === "pending_review"
+      ? sql`p.status = ${input.status}`
+      : input.status === "needs_category"
+        ? sql`p.status in ('published', 'unpublished') and not category.is_active`
+        : sql`p.status in ('published', 'unpublished', 'pending_review')`;
   const order =
     input.sort === "name"
       ? sql`p.name, p.id`
@@ -252,13 +270,10 @@ export async function getManagedPlace(
 }
 
 /** Replaces the fixed links: website, map listing, and profile pages. */
-async function syncPrimaryLinks(
+export async function syncPrimaryLinks(
   transaction: Transaction,
   placeId: string,
-  input: PlaceProfileUrls & {
-    mapListing: string | null;
-    officialWebsite: string | null;
-  },
+  input: PrimaryLinkUrls,
 ) {
   await transaction`
     delete from place_links where place_id=${placeId} and type <> 'other'

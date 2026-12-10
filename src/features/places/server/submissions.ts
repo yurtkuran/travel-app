@@ -17,6 +17,13 @@ import {
   placeLinksSchema,
   replaceLabelledLinks,
 } from "@/features/places/server/links";
+import {
+  primaryLinkColumns,
+  primaryLinkFields,
+  primaryLinkSelect,
+  type PrimaryLinkUrls,
+  syncPrimaryLinks,
+} from "@/features/places/server/management";
 import { isSafePublicHttpsUrl } from "@/features/places/server/urls";
 
 export { isSafePublicHttpsUrl };
@@ -96,6 +103,7 @@ export const placeDraftSchema = z.object({
   streetAddress: optionalText(200, "Address"),
   submissionNotes: optionalText(5000, "Submission notes", false),
   typeLabel: optionalText(120, "Type or cuisine"),
+  ...primaryLinkFields,
 });
 
 export type PlaceDraftInput = z.input<typeof placeDraftSchema>;
@@ -259,6 +267,7 @@ export async function createPlaceDraft(
       actorId: actor.id,
       share: false,
     });
+    await syncPrimaryLinks(transaction, place.id, input);
 
     await transaction`
       insert into audit_events (actor_type, actor_user_id, action, target_type, target_id)
@@ -345,6 +354,7 @@ export async function updatePlaceDraft(
       actorId: actor.id,
       share: false,
     });
+    await syncPrimaryLinks(transaction, placeId, input);
     await transaction`
       insert into audit_events (actor_type, actor_user_id, action, target_type, target_id)
       values (
@@ -393,7 +403,8 @@ export async function listOwnSubmissions(actor: Actor) {
   `;
 }
 
-export interface OwnedSubmissionDetail extends SubmissionListItem {
+export interface OwnedSubmissionDetail
+  extends SubmissionListItem, PrimaryLinkUrls {
   addressLine2: string | null;
   addressCity: string | null;
   categoryId: string | null;
@@ -436,11 +447,13 @@ export async function getOwnSubmission(actor: Actor, placeId: string) {
            provenance.source_name as "sourceName",
            provenance.source_url as "sourceUrl",
            provenance.recommended_on::text as "recommendedOn",
-           provenance.submission_notes as "submissionNotes"
+           provenance.submission_notes as "submissionNotes",
+           ${sql.unsafe(primaryLinkColumns)}
       from places p
       left join cities c on c.id = p.city_id
       left join categories cat on cat.id = p.category_id
       left join place_submission_provenance provenance on provenance.place_id = p.id
+      left join lateral (${sql.unsafe(primaryLinkSelect)}) links on true
      where p.id = ${placeId}
        and p.submitted_by_user_id = ${actor.id}
   `;

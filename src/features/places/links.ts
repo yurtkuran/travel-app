@@ -34,12 +34,14 @@ export function linkDomain(url: string) {
 }
 
 /**
- * Adds "https://" to a URL typed without a scheme ("www.example.com"). A value
- * that already names a scheme is left alone so validation can reject it.
+ * Adds "https://" to a URL typed without a scheme ("www.example.com") and
+ * upgrades "http://", as older and copied addresses often use it. Any other
+ * scheme is left alone so validation can reject it.
  */
 export function withHttps(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return "";
+  if (/^http:\/\//i.test(trimmed)) return `https://${trimmed.slice(7)}`;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
   if (/^(javascript|data|vbscript|file|mailto|tel):/i.test(trimmed)) {
     return trimmed;
@@ -89,9 +91,12 @@ export const placeProfileLinks = [
 export type PlaceProfileKey = (typeof placeProfileLinks)[number]["key"];
 export type PlaceProfileUrls = Record<PlaceProfileKey, string | null>;
 
-/** The input pattern for a profile field; the scheme may be left off. */
+/**
+ * The input pattern for a profile field. The scheme may be left off, and
+ * "http://" is allowed because it is upgraded to "https://" before saving.
+ */
 export function profileInputPattern(domain: string) {
-  return String.raw`(https:\/\/)?([A-Za-z0-9\-]+\.)*${domain}([\/?#].*)?`;
+  return String.raw`([hH][tT][tT][pP][sS]?:\/\/)?([A-Za-z0-9\-]+\.)*${domain}([\/?#].*)?`;
 }
 
 /** Whether an https URL is on the profile's site (or one of its subdomains). */

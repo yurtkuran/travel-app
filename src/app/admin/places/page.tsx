@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Pagination } from "@/components/ui/pagination";
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
+import { AutoSubmitFilters } from "@/components/forms/auto-submit-filters";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { requireAdminSession } from "@/features/auth/server/session";
 import {
@@ -38,7 +39,12 @@ export default async function AdminPlacesPage({
     q,
     sort: sort as "name" | "name_desc" | "recent",
     status: status as
-      "all" | "archived" | "needs_category" | "published" | "unpublished",
+      | "all"
+      | "archived"
+      | "needs_category"
+      | "pending_review"
+      | "published"
+      | "unpublished",
   });
   return (
     <>
@@ -53,7 +59,7 @@ export default async function AdminPlacesPage({
         title="Manage places"
       />
       {query.deleted ? <FeedbackBanner>Place deleted.</FeedbackBanner> : null}
-      <form className="list-toolbar">
+      <AutoSubmitFilters className="list-toolbar">
         <div className="form-field">
           <label htmlFor="place-search">Search places</label>
           <input defaultValue={q} id="place-search" name="q" type="search" />
@@ -64,6 +70,7 @@ export default async function AdminPlacesPage({
             <option value="all">All statuses</option>
             <option value="published">Published</option>
             <option value="unpublished">Unpublished</option>
+            <option value="pending_review">Pending review</option>
             <option value="needs_category">Needs a category</option>
             <option value="archived">Archived</option>
           </select>
@@ -76,10 +83,7 @@ export default async function AdminPlacesPage({
             <option value="name_desc">Name Z–A</option>
           </select>
         </div>
-        <button className="button-secondary" type="submit">
-          Apply
-        </button>
-      </form>
+      </AutoSubmitFilters>
       {result.items.length ? (
         <>
           <DataTable<ManagedPlace>
@@ -110,7 +114,7 @@ export default async function AdminPlacesPage({
                           : "warning"
                     }
                   >
-                    {place.status}
+                    {place.status.replace("_", " ")}
                   </StatusBadge>
                 ),
               },
@@ -118,14 +122,24 @@ export default async function AdminPlacesPage({
                 align: "end",
                 header: "Action",
                 key: "action",
-                render: (place) => (
-                  <Link
-                    className="button-secondary"
-                    href={`/admin/places/${place.id}`}
-                  >
-                    Edit
-                  </Link>
-                ),
+                // A pending submission is approved or rejected on its review
+                // page; other places are edited directly.
+                render: (place) =>
+                  place.status === "pending_review" ? (
+                    <Link
+                      className="button-secondary"
+                      href={`/admin/submissions/${place.id}`}
+                    >
+                      Review
+                    </Link>
+                  ) : (
+                    <Link
+                      className="button-secondary"
+                      href={`/admin/places/${place.id}`}
+                    >
+                      Edit
+                    </Link>
+                  ),
               },
             ]}
             getRowKey={(place) => place.id}

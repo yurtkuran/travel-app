@@ -223,9 +223,16 @@ describe("place links", () => {
     expect(managed?.description).toBe("Linked place.");
     await expect(
       updatePlaceLinks(admin, place.id, [
-        link({ labelId: yelpId, url: "http://example.com" }),
+        link({ labelId: yelpId, url: "ftp://example.com" }),
       ]),
     ).rejects.toBeInstanceOf(ZodError);
+    // An http address is upgraded rather than rejected.
+    await updatePlaceLinks(admin, place.id, [
+      link({ labelId: yelpId, url: "http://example.com/upgraded" }),
+    ]);
+    expect(
+      (await getManagedPlace(admin, place.id))?.links.map(({ url }) => url),
+    ).toEqual(["https://example.com/upgraded"]);
   });
 
   test("stores Yelp and social profile pages once each", async () => {
@@ -233,7 +240,7 @@ describe("place links", () => {
       ...placeValues(`Profiles ${randomUUID()}`, [
         link({ labelId: yelpId, url: "https://example.com/review" }),
       ]),
-      facebook: "facebook.com/profileplace",
+      facebook: "http://facebook.com/profileplace",
       instagram: "https://www.instagram.com/profileplace",
       yelp: "www.yelp.com/biz/profile-place",
     });
@@ -275,7 +282,7 @@ describe("place links", () => {
       { yelp: "https://example.com/biz/place" },
       { facebook: "https://yelp.com/biz/place" },
       { instagram: "https://instagram.com.example.com/place" },
-      { linkedin: "http://www.linkedin.com/company/place" },
+      { linkedin: "https://linkedin.example.com/company/place" },
     ]) {
       await expect(
         createCanonicalPlace(admin, {
@@ -292,7 +299,7 @@ describe("place links", () => {
       createCanonicalPlace(
         admin,
         placeValues(name, [
-          link({ labelId: yelpId, url: "http://example.com" }),
+          link({ labelId: yelpId, url: "ftp://example.com" }),
         ]),
       ),
     ).rejects.toBeInstanceOf(ZodError);
