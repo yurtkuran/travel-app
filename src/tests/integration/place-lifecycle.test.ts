@@ -4,7 +4,10 @@ import sharp from "sharp";
 import { getSqlClient } from "@/db/client";
 import type { Actor } from "@/features/auth/permissions";
 import { addBusinessCards } from "@/features/business-cards/server/cards";
-import { uploadPlaceMedia } from "@/features/media/server/media";
+import {
+  isPublishedMediaKey,
+  uploadPlaceMedia,
+} from "@/features/media/server/media";
 import { getMediaStorage } from "@/features/media/server/storage";
 import {
   checkPlaceDeletion,
@@ -185,5 +188,28 @@ describe("deleting and archiving places", () => {
     expect(stored).toEqual({ archivedAt: null, status: "unpublished" });
     expect(await listed("all")).toContain(place.id);
     await expect(setPlaceArchived(other, place.id, true)).rejects.toThrow();
+  });
+
+  test("publishes images added while the place was unpublished", async () => {
+    const placeId = await unpublishedPlace("Lifecycle Draft Images");
+    await uploadPlaceMedia(admin, placeId, {
+      altText: "A tasting room",
+      caption: "",
+      contents: await image(),
+      isDecorative: false,
+      mimeType: "image/png",
+    });
+    const [media] = await sql<{ key: string; status: string }[]>`
+      select storage_key as key, status from media where place_id = ${placeId}
+    `;
+    expect(media?.status).toBe("draft");
+
+    await setPlacePublication(admin, placeId, true);
+    expect(await isPublishedMediaKey(media!.key)).toBe(true);
+    expect(
+      await isPublishedMediaKey(
+        media!.key.replace("display.webp", "thumbnail.webp"),
+      ),
+    ).toBe(true);
   });
 });
