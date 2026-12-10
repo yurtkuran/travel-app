@@ -778,8 +778,9 @@ test.describe("authentication boundaries", () => {
       "href",
       "https://example.com/browser-article",
     );
+    // US numbers are saved as 123-456-7890 and dial with the +1 code.
     await expect(
-      page.getByRole("link", { name: "+1 212 555 0100" }),
+      page.getByRole("link", { name: "212-555-0100" }),
     ).toHaveAttribute("href", "tel:+12125550100");
 
     await page.goto(`/admin/places/${browserSubmissionId}`);

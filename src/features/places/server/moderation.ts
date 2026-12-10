@@ -273,6 +273,7 @@ export interface PublicPlaceDetail extends PlaceProfileUrls {
   addressLocality: string;
   categoryName: string;
   categoryId: string;
+  cityCountryCode: string | null;
   cityLabel: string;
   description: string | null;
   id: string;
@@ -310,7 +311,8 @@ export async function getPublishedPlace(
            concat_ws(', ', city.name, city.region, city.country) as "cityLabel",
            concat_ws(', ', coalesce(p.address_city, city.name), city.region, city.country) as "addressLocality",
            category.name as "categoryName",
-           category.id as "categoryId"
+           category.id as "categoryId",
+           city.country_code as "cityCountryCode"
       from places p
       join cities city on city.id = p.city_id
       join categories category on category.id = p.category_id

@@ -2,6 +2,7 @@ import "server-only";
 
 import type postgres from "postgres";
 import { z } from "zod";
+import { formatPhoneForCity } from "@/features/places/server/phone";
 
 import { getSqlClient } from "@/db/client";
 import {
@@ -190,6 +191,11 @@ export async function createPlaceDraft(
 
   return sql.begin(async (transaction) => {
     await assertAvailableTaxonomy(transaction, input);
+    const phone = await formatPhoneForCity(
+      transaction,
+      input.cityId,
+      input.phone,
+    );
     const [place] = await transaction<{ id: string }[]>`
       insert into places (
         name,
@@ -217,7 +223,7 @@ export async function createPlaceDraft(
         ${input.addressLine2 || null},
         ${input.addressCity || null},
         ${input.postalCode || null},
-        ${input.phone || null},
+        ${phone || null},
         ${status},
         ${actor.id},
         ${actor.id},
@@ -296,6 +302,11 @@ export async function updatePlaceDraft(
     }
 
     await assertAvailableTaxonomy(transaction, input);
+    const phone = await formatPhoneForCity(
+      transaction,
+      input.cityId,
+      input.phone,
+    );
     await transaction`
       update places
          set name = ${input.name || null},
@@ -307,7 +318,7 @@ export async function updatePlaceDraft(
              address_line_2 = ${input.addressLine2 || null},
              address_city = ${input.addressCity || null},
              postal_code = ${input.postalCode || null},
-             phone = ${input.phone || null},
+             phone = ${phone || null},
              status = ${status},
              submitted_at = ${intent === "submit" ? new Date().toISOString() : null},
              updated_by_user_id = ${actor.id},

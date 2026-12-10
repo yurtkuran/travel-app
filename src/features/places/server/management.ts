@@ -17,6 +17,7 @@ import {
 } from "@/features/places/server/links";
 import { isSafePublicHttpsUrl } from "@/features/places/server/urls";
 import { placeholderCategory } from "@/features/taxonomy/placeholder";
+import { formatPhoneForCity } from "@/features/places/server/phone";
 
 type Transaction = import("postgres").TransactionSql<Record<string, never>>;
 
@@ -299,10 +300,15 @@ export async function createCanonicalPlace(
       input.categoryId,
       allowPlaceholderCategory && !publish,
     );
+    const phone = await formatPhoneForCity(
+      transaction,
+      input.cityId,
+      input.phone,
+    );
     const slug = slugify(input.name);
     const [place] = await transaction<
       { id: string }[]
-    >`insert into places (name, slug, city_id, category_id, description, type_label, street_address, address_line_2, address_city, postal_code, latitude, longitude, phone, status, created_by_user_id, updated_by_user_id, published_by_user_id, published_at) values (${input.name}, ${slug}, ${input.cityId}, ${input.categoryId}, ${input.description}, ${input.typeLabel}, ${input.streetAddress}, ${input.addressLine2}, ${input.addressCity}, ${input.postalCode}, ${input.latitude}, ${input.longitude}, ${input.phone}, ${publish ? "published" : "unpublished"}, ${actor.id}, ${actor.id}, ${publish ? actor.id : null}, ${publish ? new Date().toISOString() : null}) returning id`;
+    >`insert into places (name, slug, city_id, category_id, description, type_label, street_address, address_line_2, address_city, postal_code, latitude, longitude, phone, status, created_by_user_id, updated_by_user_id, published_by_user_id, published_at) values (${input.name}, ${slug}, ${input.cityId}, ${input.categoryId}, ${input.description}, ${input.typeLabel}, ${input.streetAddress}, ${input.addressLine2}, ${input.addressCity}, ${input.postalCode}, ${input.latitude}, ${input.longitude}, ${phone}, ${publish ? "published" : "unpublished"}, ${actor.id}, ${actor.id}, ${publish ? actor.id : null}, ${publish ? new Date().toISOString() : null}) returning id`;
     if (!place) throw new Error("Place creation did not return a record");
     await syncPrimaryLinks(transaction, place.id, input);
     await replaceLabelledLinks(transaction, place.id, input.links ?? [], {
@@ -323,13 +329,18 @@ export async function updateCanonicalPlace(
   const input = canonicalPlaceSchema.parse(raw);
   return getSqlClient().begin(async (transaction) => {
     await validateTaxonomy(transaction, input.cityId, input.categoryId);
+    const phone = await formatPhoneForCity(
+      transaction,
+      input.cityId,
+      input.phone,
+    );
     const slug = slugify(input.name);
     // The admin form has no coordinate inputs; keep stored coordinates unless
     // a caller (such as a future geocoder) supplies a replacement pair.
     const replaceCoordinates =
       raw.latitude !== undefined || raw.longitude !== undefined;
     const result =
-      await transaction`update places set name=${input.name}, slug=${slug}, city_id=${input.cityId}, category_id=${input.categoryId}, description=${input.description}, type_label=${input.typeLabel}, street_address=${input.streetAddress}, address_line_2=${input.addressLine2}, address_city=${input.addressCity}, postal_code=${input.postalCode}, latitude=case when ${replaceCoordinates} then ${input.latitude} else latitude end, longitude=case when ${replaceCoordinates} then ${input.longitude} else longitude end, phone=${input.phone}, updated_by_user_id=${actor.id}, updated_at=now() where id=${placeId} and status in ('published','unpublished')`;
+      await transaction`update places set name=${input.name}, slug=${slug}, city_id=${input.cityId}, category_id=${input.categoryId}, description=${input.description}, type_label=${input.typeLabel}, street_address=${input.streetAddress}, address_line_2=${input.addressLine2}, address_city=${input.addressCity}, postal_code=${input.postalCode}, latitude=case when ${replaceCoordinates} then ${input.latitude} else latitude end, longitude=case when ${replaceCoordinates} then ${input.longitude} else longitude end, phone=${phone}, updated_by_user_id=${actor.id}, updated_at=now() where id=${placeId} and status in ('published','unpublished')`;
     if (!result.count)
       throw new PlaceManagementError("Canonical place not found");
     await syncPrimaryLinks(transaction, placeId, input);
