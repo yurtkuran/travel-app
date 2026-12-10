@@ -171,7 +171,7 @@ test.describe("authentication boundaries", () => {
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Add a place" })).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Administration" }),
+      page.getByRole("link", { exact: true, name: "Admin" }),
     ).toHaveCount(0);
 
     await page.goto("/my");
@@ -209,7 +209,7 @@ test.describe("authentication boundaries", () => {
       page.getByRole("heading", { name: "Admin dashboard" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Administration" }),
+      page.getByRole("link", { exact: true, name: "Admin" }),
     ).toHaveAttribute("aria-current", "page");
     await expect(
       page.getByRole("navigation", { name: "Administration navigation" }),

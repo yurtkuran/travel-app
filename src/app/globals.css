@@ -185,8 +185,11 @@
   max-width: 48rem;
   margin-top: 2rem;
 }
-.review-editor > form + form {
-  margin-top: 1rem;
+.review-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
 }
 .public-reviews {
   border-top: 1px solid var(--border);
@@ -1048,6 +1051,12 @@ a.metric-card:hover .metric-card__label {
 
 .form-grid__wide {
   grid-column: 1 / -1;
+}
+
+/* Fill the address fields down each column, so Tab moves down then across. */
+.form-grid--address {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
 }
 
 .form-field textarea {
@@ -2713,6 +2722,11 @@ a.metric-card:hover .metric-card__label {
   .public-filters__search,
   .form-grid__wide {
     grid-column: auto;
+  }
+
+  .form-grid--address {
+    grid-auto-flow: row;
+    grid-template-rows: none;
   }
 
   .place-gallery {

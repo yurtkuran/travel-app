@@ -191,7 +191,7 @@ export function SubmissionForm({
             the region and country context.
           </p>
         </div>
-        <div className="form-grid form-grid--two">
+        <div className="form-grid form-grid--two form-grid--address">
           <div className="form-field">
             <label htmlFor="submission-street">Address</label>
             <input
@@ -200,6 +200,15 @@ export function SubmissionForm({
               maxLength={200}
               name="streetAddress"
               defaultValue={submission?.streetAddress ?? ""}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="submission-address-two">Address Line 2</label>
+            <input
+              id="submission-address-two"
+              maxLength={120}
+              name="addressLine2"
+              defaultValue={submission?.addressLine2 ?? ""}
             />
           </div>
           <div className="form-field">
@@ -216,15 +225,6 @@ export function SubmissionForm({
               maxLength={120}
               name="addressCity"
               defaultValue={submission?.addressCity ?? ""}
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="submission-address-two">Address Line 2</label>
-            <input
-              id="submission-address-two"
-              maxLength={120}
-              name="addressLine2"
-              defaultValue={submission?.addressLine2 ?? ""}
             />
           </div>
           <div className="form-field">

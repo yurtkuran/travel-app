@@ -25,9 +25,9 @@ test("renders the application foundation", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Cities" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Categories" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Administration" })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole("link", { exact: true, name: "Admin" }),
+  ).toHaveCount(0);
 
   const skipLink = page.getByRole("link", { name: "Skip to content" });
   await page.keyboard.press("Tab");

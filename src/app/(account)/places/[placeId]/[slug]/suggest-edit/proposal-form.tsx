@@ -125,48 +125,50 @@ export function ProposalForm({
               rows={4}
             />
           </div>
-          <div className="form-field">
-            <label htmlFor="proposal-street">Address</label>
-            <input
-              defaultValue={place.streetAddress ?? ""}
-              id="proposal-street"
-              maxLength={200}
-              name="streetAddress"
-            />
-          </div>
-          <div className="form-field">
-            <div className="form-field__label-row">
-              <label htmlFor="proposal-address-city">Address city</label>
-              <small id="proposal-address-city-hint">
-                Leave blank if the same as City.
-              </small>
+          <div className="form-grid form-grid--two form-grid--address form-grid__wide">
+            <div className="form-field">
+              <label htmlFor="proposal-street">Address</label>
+              <input
+                defaultValue={place.streetAddress ?? ""}
+                id="proposal-street"
+                maxLength={200}
+                name="streetAddress"
+              />
             </div>
-            <input
-              aria-describedby="proposal-address-city-hint"
-              autoComplete="address-level2"
-              id="proposal-address-city"
-              maxLength={120}
-              name="addressCity"
-              defaultValue={place.addressCity ?? ""}
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="proposal-address-two">Address Line 2</label>
-            <input
-              defaultValue={place.addressLine2 ?? ""}
-              id="proposal-address-two"
-              maxLength={120}
-              name="addressLine2"
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="proposal-postal">Postal code</label>
-            <input
-              defaultValue={place.postalCode ?? ""}
-              id="proposal-postal"
-              maxLength={32}
-              name="postalCode"
-            />
+            <div className="form-field">
+              <label htmlFor="proposal-address-two">Address Line 2</label>
+              <input
+                defaultValue={place.addressLine2 ?? ""}
+                id="proposal-address-two"
+                maxLength={120}
+                name="addressLine2"
+              />
+            </div>
+            <div className="form-field">
+              <div className="form-field__label-row">
+                <label htmlFor="proposal-address-city">Address city</label>
+                <small id="proposal-address-city-hint">
+                  Leave blank if the same as City.
+                </small>
+              </div>
+              <input
+                aria-describedby="proposal-address-city-hint"
+                autoComplete="address-level2"
+                id="proposal-address-city"
+                maxLength={120}
+                name="addressCity"
+                defaultValue={place.addressCity ?? ""}
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="proposal-postal">Postal code</label>
+              <input
+                defaultValue={place.postalCode ?? ""}
+                id="proposal-postal"
+                maxLength={32}
+                name="postalCode"
+              />
+            </div>
           </div>
           <div className="form-field form-grid__wide">
             <label htmlFor="proposal-notes">Notes for the administrator</label>
