@@ -73,6 +73,43 @@ describe("canonical place administration", () => {
       AuthorizationError,
     );
   });
+  test("formats US phone numbers on save and keeps others as typed", async () => {
+    const phoneOf = async (id: string) =>
+      (
+        await sql<
+          { phone: string | null }[]
+        >`select phone from places where id = ${id}`
+      )[0]?.phone;
+    const us = await createCanonicalPlace(admin, {
+      ...values(`US Phone ${randomUUID()}`),
+      phone: "866.845.6742",
+    });
+    placeIds.push(us.id);
+    expect(await phoneOf(us.id)).toBe("866-845-6742");
+    await updateCanonicalPlace(admin, us.id, {
+      ...values(`US Phone ${randomUUID()}`),
+      phone: "(707) 963-9999",
+    });
+    expect(await phoneOf(us.id)).toBe("707-963-9999");
+
+    const [abroad] = await sql<{ id: string }[]>`
+      insert into cities (name, region, country, country_code, slug)
+      values (${`Paris ${randomUUID()}`}, 'Île-de-France', 'France', 'FR', ${`paris-${randomUUID()}`})
+      returning id
+    `;
+    try {
+      const fr = await createCanonicalPlace(admin, {
+        ...values(`FR Phone ${randomUUID()}`),
+        cityId: abroad!.id,
+        phone: "01.42.68.53.00",
+      });
+      expect(await phoneOf(fr.id)).toBe("01.42.68.53.00");
+      await sql`delete from audit_events where target_id = ${fr.id}`;
+      await sql`delete from places where id = ${fr.id}`;
+    } finally {
+      await sql`delete from cities where id = ${abroad!.id}`;
+    }
+  });
   test("creates and lists a directly published canonical place", async () => {
     const place = await createCanonicalPlace(
       admin,

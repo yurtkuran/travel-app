@@ -2,6 +2,7 @@ import "server-only";
 
 import type postgres from "postgres";
 import { z } from "zod";
+import { formatPhoneForCity } from "@/features/places/server/phone";
 
 import { getSqlClient } from "@/db/client";
 import {
@@ -416,12 +417,17 @@ export async function approveProposal(actor: Actor, id: string) {
     );
     const values = proposal.proposed;
     const slug = slugify(values.name);
+    const phone = await formatPhoneForCity(
+      transaction,
+      values.cityId,
+      values.phone,
+    );
     await transaction`
       update places set name=${values.name}, slug=${slug}, city_id=${values.cityId},
              category_id=${values.categoryId},
              description=${values.description}, type_label=${values.typeLabel},
              street_address=${values.streetAddress}, address_line_2=${values.addressLine2}, address_city=${values.addressCity},
-             postal_code=${values.postalCode}, phone=${values.phone},
+             postal_code=${values.postalCode}, phone=${phone || null},
              updated_by_user_id=${actor.id}, updated_at=now()
        where id=${proposal.placeId} and status='published'
     `;

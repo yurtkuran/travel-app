@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { placeProfileLinks } from "@/features/places/links";
+import { placePhoneHref } from "@/features/places/phone";
 import { PlaceLinkList } from "@/features/places/place-link-list";
 import { getPublishedPlace } from "@/features/places/server/moderation";
 import { hasCapability } from "@/features/auth/permissions";
@@ -102,7 +103,7 @@ export default async function PlacePage({
       ? `https://www.openstreetmap.org/?mlat=${encodeURIComponent(place.latitude)}&mlon=${encodeURIComponent(place.longitude)}#map=16/${encodeURIComponent(place.latitude)}/${encodeURIComponent(place.longitude)}`
       : null);
   const phoneUrl = place.phone
-    ? `tel:${place.phone.replace(/[^+\d,;#*]/g, "")}`
+    ? placePhoneHref(place.phone, place.cityCountryCode)
     : null;
   const session = await getCurrentSession();
   // Admins edit the place directly; everyone else suggests an edit.
