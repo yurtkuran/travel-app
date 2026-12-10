@@ -237,13 +237,21 @@ export interface ManagedLinkLabel {
   isActive: boolean;
   linkCount: number;
   name: string;
+  /** Change proposals awaiting review whose links use the label. */
+  pendingProposalCount: number;
 }
 
 export async function listManagedLinkLabels(actor: Actor) {
   requireCapability(actor, "taxonomy.manage");
   return getSqlClient()<ManagedLinkLabel[]>`
     select label.id, label.name, label.is_active as "isActive",
-           count(link.id)::integer as "linkCount"
+           count(link.id)::integer as "linkCount",
+           (select count(*)::integer
+              from place_change_proposals proposal
+             where proposal.status = 'pending_review'
+               and proposal.proposed_values -> 'links'
+                   @> jsonb_build_array(jsonb_build_object('labelId', label.id::text))
+           ) as "pendingProposalCount"
       from link_labels label
       left join place_links link on link.label_id = label.id
      group by label.id
@@ -288,6 +296,42 @@ export async function setLinkLabelActive(
     await transaction`
       insert into audit_events (actor_type, actor_user_id, action, target_type, target_id)
       values ('user', ${actor.id}, ${isActive ? "link_label.shown" : "link_label.hidden"}, 'link_label', ${labelId})
+    `;
+  });
+}
+
+/**
+ * Deletes a label nothing uses: no place links, including drafts and
+ * submissions, and no change proposal awaiting review. Labels in use can
+ * only be hidden.
+ */
+export async function deleteLinkLabel(actor: Actor, labelId: string) {
+  requireCapability(actor, "taxonomy.manage");
+  await getSqlClient().begin(async (transaction) => {
+    const [label] = await transaction<
+      { links: number; name: string; proposals: number }[]
+    >`
+      select label.name,
+             (select count(*)::integer from place_links where label_id = label.id) as links,
+             (select count(*)::integer
+                from place_change_proposals proposal
+               where proposal.status = 'pending_review'
+                 and proposal.proposed_values -> 'links'
+                     @> jsonb_build_array(jsonb_build_object('labelId', label.id::text))
+             ) as proposals
+        from link_labels label
+       where label.id = ${labelId}
+         for update
+    `;
+    if (!label) throw new PlaceLinkError("Label not found");
+    if (label.links || label.proposals) {
+      throw new PlaceLinkError("Only labels that no link uses can be deleted");
+    }
+    await transaction`delete from link_labels where id = ${labelId}`;
+    await transaction`
+      insert into audit_events (actor_type, actor_user_id, action, target_type, target_id, metadata)
+      values ('user', ${actor.id}, 'link_label.deleted', 'link_label', ${labelId},
+              jsonb_build_object('name', ${label.name}::text))
     `;
   });
 }
