@@ -33,6 +33,37 @@ the hosted TravelTrove Supabase database, so edits made in the local app change
 shared shakedown data. Uploaded media stays on your Mac. For first-time setup
 or a separate local PostgreSQL database, see the [README](../README.md#local-development).
 
+## Back up your data
+
+The shakedown data is real and lives in two places: the Supabase database and
+the uploaded images in `.local-data/media` on this Mac. Back up both together
+after each session of entering data:
+
+1. Make sure Docker Desktop is running, and stop editing in the app.
+2. From the `travel-app` directory, run:
+
+   ```bash
+   pnpm backup:shakedown
+   ```
+
+3. Check the counts it prints (places, visits, images, and so on) look right.
+   It ends with the folder it saved, such as
+   `~/TravelTrove-backups/2026-12-10T112453Z`.
+
+Each backup folder holds `postgresql.dump`, `media.tar.gz`, a `manifest.txt`
+with the counts, and `SHA256SUMS`. A failed run leaves nothing behind, so a
+folder that exists is complete. To save elsewhere, set
+`TRAVELTROVE_BACKUP_DIR`, for example
+`TRAVELTROVE_BACKUP_DIR=/Volumes/Backup/TravelTrove pnpm backup:shakedown`.
+
+The backups exist only on this Mac until you copy them. Copy recent folders to
+an encrypted external drive or encrypted cloud folder regularly; they contain
+private data, and the images exist nowhere else. To check a copy is intact, run
+`shasum -a 256 -c SHA256SUMS` inside its folder.
+
+Restoring a backup and moving the data to DigitalOcean are covered in the
+[Supabase cutover runbook](operations/supabase-cutover.md).
+
 ## Use the app
 
 | Task                   | Where to go                                                                                                                                                                                                                   |
