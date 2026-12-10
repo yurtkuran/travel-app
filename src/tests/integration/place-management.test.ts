@@ -161,6 +161,26 @@ describe("canonical place administration", () => {
       ).items.map(({ id }) => id),
     ).toEqual([omega.id]);
 
+    // Submissions waiting for review are listed; private drafts are not.
+    const pending = await createCanonicalPlace(
+      admin,
+      values("Pending Repository"),
+    );
+    const draft = await createCanonicalPlace(admin, values("Draft Repository"));
+    placeIds.push(pending.id, draft.id);
+    await sql`update places set status = 'pending_review', submitted_at = now() where id = ${pending.id}`;
+    await sql`update places set status = 'draft' where id = ${draft.id}`;
+    const listed = async (status: "all" | "pending_review") =>
+      (
+        await listManagedPlaces(admin, {
+          q: "Repository",
+          sort: "name",
+          status,
+        })
+      ).items.map(({ id }) => id);
+    expect(await listed("all")).toEqual([alpha.id, omega.id, pending.id]);
+    expect(await listed("pending_review")).toEqual([pending.id]);
+
     const fallback = await listManagedPlaces(admin, {
       page: "invalid",
       sort: "invalid" as "name",

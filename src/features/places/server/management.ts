@@ -89,7 +89,14 @@ const managedPlaceListSchema = z.object({
     .default("recent")
     .catch("recent"),
   status: z
-    .enum(["all", "published", "unpublished", "needs_category", "archived"])
+    .enum([
+      "all",
+      "published",
+      "unpublished",
+      "pending_review",
+      "needs_category",
+      "archived",
+    ])
     .default("all")
     .catch("all"),
 });
@@ -203,15 +210,17 @@ export async function listManagedPlaces(
   const input = managedPlaceListSchema.parse(rawInput);
   const offset = (input.page - 1) * input.pageSize;
   const sql = getSqlClient();
-  // Archived places show only when asked for; "all" means active ones.
+  // Archived places show only when asked for; "all" means active ones,
+  // including submissions waiting for review. Private drafts never show.
   const statusFilter = () =>
-    input.status === "archived"
-      ? sql`p.status = 'archived'`
-      : input.status === "published" || input.status === "unpublished"
-        ? sql`p.status = ${input.status}`
-        : input.status === "needs_category"
-          ? sql`p.status in ('published', 'unpublished') and not category.is_active`
-          : sql`p.status in ('published', 'unpublished')`;
+    input.status === "archived" ||
+    input.status === "published" ||
+    input.status === "unpublished" ||
+    input.status === "pending_review"
+      ? sql`p.status = ${input.status}`
+      : input.status === "needs_category"
+        ? sql`p.status in ('published', 'unpublished') and not category.is_active`
+        : sql`p.status in ('published', 'unpublished', 'pending_review')`;
   const order =
     input.sort === "name"
       ? sql`p.name, p.id`

@@ -1040,6 +1040,18 @@ test.describe("authentication boundaries", () => {
       .filter({ hasText: `Browser Place ${taxonomySuffix}` });
     await expect(repositoryRow).toContainText("published");
     await expect(page.getByText("Page 1 of 1 · 1 total")).toBeVisible();
+
+    // Filters apply as they change; there is no Apply button.
+    await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
+    await page.getByLabel("Status").selectOption("pending_review");
+    await expect(page).toHaveURL(/status=pending_review/);
+    await expect(repositoryRow).toHaveCount(0);
+    await page.getByLabel("Status").selectOption("all");
+    await expect(page).toHaveURL(/status=all/);
+    await page.getByLabel("Search places").fill("no place has this name");
+    await expect(page).toHaveURL(/q=no\+place\+has\+this\+name/);
+    await expect(repositoryRow).toHaveCount(0);
+    await expect(page.getByLabel("Search places")).toBeFocused();
   });
 
   test("uploads, publishes, and removes optimized place media", async ({
