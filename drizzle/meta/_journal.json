@@ -92,6 +92,13 @@
       "when": 1796731758478,
       "tag": "0012_needs_category_placeholder",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796864898120,
+      "tag": "0013_publish_draft_images_of_published_places",
+      "breakpoints": true
     }
   ]
 }

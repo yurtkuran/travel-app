@@ -394,6 +394,15 @@ export async function setPlacePublication(
       throw new PlaceManagementError(
         "Place is no longer in the expected publication state",
       );
+    if (publish) {
+      // Images added while the place was unpublished wait as drafts; they
+      // go public with the place, as they do when a submission is approved.
+      // Images attached to a change proposal wait for that proposal.
+      await transaction`
+        update media set status = 'published', updated_at = now()
+         where place_id = ${placeId} and status = 'draft' and proposal_id is null
+      `;
+    }
     await transaction`insert into audit_events (actor_type, actor_user_id, action, target_type, target_id) values ('user', ${actor.id}, ${publish ? "place.republished" : "place.unpublished"}, 'place', ${placeId})`;
   });
 }
