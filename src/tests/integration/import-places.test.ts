@@ -222,7 +222,6 @@ describe("importing places from a bundle", () => {
           source: {
             name: "Food & Wine",
             recommendedOn: "2007-05-01",
-            type: "publication",
           },
           streetAddress: "1 Example Street",
           typeLabel: "Boutique hotel",
@@ -256,7 +255,7 @@ describe("importing places from a bundle", () => {
     const [details] = await sql`
       select p.description, p.type_label as "typeLabel", p.phone,
              p.street_address as "streetAddress", p.postal_code as "postalCode",
-             prov.source_type as "sourceType", prov.source_name as "sourceName",
+             prov.source_name as "sourceName",
              prov.recommended_on::text as "recommendedOn"
         from places p
         join place_submission_provenance prov on prov.place_id = p.id
@@ -268,7 +267,6 @@ describe("importing places from a bundle", () => {
       postalCode: "10003",
       recommendedOn: "2007-05-01",
       sourceName: "Food & Wine",
-      sourceType: "publication",
       streetAddress: "1 Example Street",
       typeLabel: "Boutique hotel",
     });

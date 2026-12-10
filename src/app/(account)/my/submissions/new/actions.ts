@@ -27,7 +27,6 @@ function submissionInput(formData: FormData) {
     postalCode: String(formData.get("postalCode") ?? ""),
     recommendedOn: String(formData.get("recommendedOn") ?? ""),
     sourceName: String(formData.get("sourceName") ?? ""),
-    sourceType: String(formData.get("sourceType") ?? ""),
     sourceUrl: String(formData.get("sourceUrl") ?? ""),
     streetAddress: String(formData.get("streetAddress") ?? ""),
     submissionNotes: String(formData.get("submissionNotes") ?? ""),

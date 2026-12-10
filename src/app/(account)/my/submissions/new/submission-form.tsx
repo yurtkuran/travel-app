@@ -274,27 +274,12 @@ export function SubmissionForm({
         </div>
         <div className="form-grid form-grid--two">
           <div className="form-field">
-            <label htmlFor="submission-source-type">Source type</label>
-            <select
-              id="submission-source-type"
-              name="sourceType"
-              defaultValue={submission?.sourceType ?? ""}
-            >
-              <option value="">Not specified</option>
-              <option value="friend">Friend</option>
-              <option value="instagram">Instagram</option>
-              <option value="publication">Travel publication or blog</option>
-              <option value="website">Website</option>
-              <option value="guidebook">Guidebook</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor="submission-source-name">Source name</label>
+            <label htmlFor="submission-source-name">Source</label>
             <input
               id="submission-source-name"
               maxLength={160}
               name="sourceName"
+              placeholder="A friend, Food & Wine, walked by…"
               defaultValue={submission?.sourceName ?? ""}
             />
           </div>

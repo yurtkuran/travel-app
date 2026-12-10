@@ -47,11 +47,6 @@ export const proposalStatusEnum = pgEnum("proposal_status", [
   "withdrawn",
 ]);
 
-export const recommendationSourceTypeEnum = pgEnum(
-  "recommendation_source_type",
-  ["friend", "instagram", "publication", "website", "guidebook", "other"],
-);
-
 export const reviewModerationStatusEnum = pgEnum("review_moderation_status", [
   "visible",
   "hidden",

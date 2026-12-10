@@ -98,8 +98,7 @@ export default async function AdminSubmissionPage({
             the public record automatically.
           </p>
           <dl>
-            <Detail label="Source type" value={submission.sourceType} />
-            <Detail label="Source name" value={submission.sourceName} />
+            <Detail label="Source" value={submission.sourceName} />
             <Detail label="Source URL" value={submission.sourceUrl} />
             <Detail label="Date recommended" value={submission.recommendedOn} />
             <Detail

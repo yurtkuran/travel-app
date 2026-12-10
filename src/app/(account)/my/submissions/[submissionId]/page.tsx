@@ -136,8 +136,7 @@ export default async function SubmissionPage({
               Visible only to you and administrators.
             </p>
             <dl>
-              <Detail label="Source type" value={submission.sourceType} />
-              <Detail label="Source name" value={submission.sourceName} />
+              <Detail label="Source" value={submission.sourceName} />
               <Detail label="Source URL" value={submission.sourceUrl} />
               <Detail
                 label="Date recommended"

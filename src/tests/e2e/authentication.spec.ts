@@ -374,8 +374,9 @@ test.describe("authentication boundaries", () => {
     });
     await expect(page.getByLabel("Date recommended")).toHaveValue(localToday);
     await page.getByLabel("Place name").fill(placeName);
-    await page.getByLabel("Source type").selectOption("publication");
-    await page.getByLabel("Source name").fill("Browser Travel Journal");
+    await page
+      .getByLabel("Source", { exact: true })
+      .fill("Browser Travel Journal");
     await page
       .getByLabel("Source URL")
       .fill("https://example.com/browser-travel-journal");
@@ -394,7 +395,7 @@ test.describe("authentication boundaries", () => {
     await expect(page.getByText("Draft", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Edit draft" }).click();
     await expect(page).toHaveURL(/\?edit=true$/);
-    await expect(page.getByLabel("Source name")).toHaveValue(
+    await expect(page.getByLabel("Source", { exact: true })).toHaveValue(
       "Browser Travel Journal",
     );
     await page

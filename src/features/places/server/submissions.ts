@@ -22,15 +22,6 @@ export { isSafePublicHttpsUrl };
 
 type Transaction = postgres.TransactionSql<Record<string, never>>;
 
-export const recommendationSourceTypes = [
-  "friend",
-  "instagram",
-  "publication",
-  "website",
-  "guidebook",
-  "other",
-] as const;
-
 const compactText = (value: string) => value.trim().replace(/\s+/g, " ");
 const optionalText = (maximum: number, label: string, compact = true) =>
   z
@@ -99,12 +90,7 @@ export const placeDraftSchema = z.object({
     .transform((value) => value || undefined)
     .optional()
     .default(""),
-  sourceName: optionalText(160, "Source name"),
-  sourceType: z
-    .union([z.enum(recommendationSourceTypes), z.literal("")])
-    .optional()
-    .default("")
-    .transform((value) => value || undefined),
+  sourceName: optionalText(160, "Source"),
   sourceUrl: optionalHttpsUrl,
   streetAddress: optionalText(200, "Address"),
   submissionNotes: optionalText(5000, "Submission notes", false),
@@ -238,7 +224,6 @@ export async function createPlaceDraft(
       insert into place_submission_provenance (
         place_id,
         submitter_user_id,
-        source_type,
         source_name,
         source_url,
         recommended_on,
@@ -246,7 +231,6 @@ export async function createPlaceDraft(
       ) values (
         ${place.id},
         ${actor.id},
-        ${input.sourceType || null},
         ${input.sourceName || null},
         ${input.sourceUrl || null},
         ${input.recommendedOn || null},
@@ -327,8 +311,7 @@ export async function updatePlaceDraft(
     `;
     await transaction`
       update place_submission_provenance
-         set source_type = ${input.sourceType || null},
-             source_name = ${input.sourceName || null},
+         set source_name = ${input.sourceName || null},
              source_url = ${input.sourceUrl || null},
              recommended_on = ${input.recommendedOn || null},
              submission_notes = ${input.submissionNotes || null},
@@ -391,7 +374,6 @@ export interface OwnedSubmissionDetail extends SubmissionListItem {
   moderationReason: string | null;
   recommendedOn: string | null;
   sourceName: string | null;
-  sourceType: string | null;
   sourceUrl: string | null;
   streetAddress: string | null;
   submissionNotes: string | null;
@@ -420,7 +402,6 @@ export async function getOwnSubmission(actor: Actor, placeId: string) {
            p.submitted_by_user_id as "submittedByUserId",
            c.name as "cityName",
            cat.name as "categoryName",
-           provenance.source_type as "sourceType",
            provenance.source_name as "sourceName",
            provenance.source_url as "sourceUrl",
            provenance.recommended_on::text as "recommendedOn",

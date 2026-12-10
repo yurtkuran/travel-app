@@ -21,7 +21,6 @@ import {
   mediaStatusEnum,
   placeStatusEnum,
   proposalStatusEnum,
-  recommendationSourceTypeEnum,
 } from "./enums";
 import { categories, cities } from "./taxonomy";
 
@@ -139,7 +138,6 @@ export const placeSubmissionProvenance = pgTable(
     submitterUserId: text("submitter_user_id").references(() => users.id, {
       onDelete: "set null",
     }),
-    sourceType: recommendationSourceTypeEnum("source_type"),
     sourceName: varchar("source_name", { length: 160 }),
     sourceUrl: varchar("source_url", { length: 2048 }),
     recommendedOn: date("recommended_on"),

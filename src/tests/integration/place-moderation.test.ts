@@ -38,7 +38,6 @@ async function createPendingPlace(label: string) {
       name: `${label} ${randomUUID()}`,
       description: "A proposed public description.",
       sourceName: "A Private Source",
-      sourceType: "friend",
       sourceUrl: "https://example.com/private-recommendation",
       submissionNotes: "Private moderation context.",
     },
@@ -87,7 +86,6 @@ describe("place moderation lifecycle", () => {
     const detail = await getSubmissionForModeration(admin, pending.id);
     expect(detail).toMatchObject({
       sourceName: "A Private Source",
-      sourceType: "friend",
       submissionNotes: "Private moderation context.",
     });
   });

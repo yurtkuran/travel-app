@@ -54,7 +54,6 @@ describe("place submission lifecycle", () => {
       {
         name: "  A   Future Place  ",
         sourceName: "A trusted friend",
-        sourceType: "friend",
         submissionNotes: "  Keep this context private.  ",
       },
       "draft",
@@ -65,7 +64,6 @@ describe("place submission lifecycle", () => {
     expect(detail).toMatchObject({
       name: "A Future Place",
       sourceName: "A trusted friend",
-      sourceType: "friend",
       status: "draft",
       submissionNotes: "Keep this context private.",
     });
@@ -84,7 +82,7 @@ describe("place submission lifecycle", () => {
   test("lets only the owner update and submit a private draft", async () => {
     const draft = await createPlaceDraft(
       actor,
-      { name: "Draft to refine", sourceType: "friend" },
+      { name: "Draft to refine" },
       "draft",
     );
     createdPlaceIds.push(draft.id);
@@ -106,7 +104,6 @@ describe("place submission lifecycle", () => {
         cityId,
         name: "Refined draft",
         sourceName: "Trusted traveler",
-        sourceType: "friend",
       },
       "draft",
     );
@@ -124,7 +121,6 @@ describe("place submission lifecycle", () => {
         cityId,
         name: "Refined draft",
         sourceName: "Trusted traveler",
-        sourceType: "friend",
       },
       "submit",
     );
@@ -177,7 +173,6 @@ describe("place submission lifecycle", () => {
         description: "A place ready for administrator review.",
         name: `Submitted Place ${randomUUID()}`,
         recommendedOn: "2026-11-02",
-        sourceType: "publication",
         sourceUrl: "https://example.com/travel/story",
       },
       "submit",
