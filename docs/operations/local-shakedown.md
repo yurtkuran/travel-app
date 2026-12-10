@@ -91,6 +91,10 @@ implementation, decide whether Compose should replace its named media volume
 with a bind mount such as `.local-data/media` to make inspection and backup less
 error-prone.
 
+Create a recovery point with `pnpm backup:shakedown` after each data-entry
+session; see [`supabase-cutover.md`](supabase-cutover.md) for what it writes and
+how to rehearse a restore.
+
 Shakedown recovery points must be copied to storage independent of both the Mac
 and Supabase. At least one complete database-and-media restore must be tested.
 Do not use `docker compose down --volumes` unless deleting local state is
@@ -144,3 +148,6 @@ The cutover sequence is:
 
 This migration includes both database and media. A successful database restore
 alone is not a complete TravelTrove recovery.
+
+The step-by-step procedure, including test-data cleanup and the `pg_trgm`
+restore requirement, is in [`supabase-cutover.md`](supabase-cutover.md).

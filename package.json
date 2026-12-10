@@ -25,6 +25,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env.local src/db/migrate.ts",
     "db:studio": "drizzle-kit studio",
+    "backup:shakedown": "bash scripts/backup-shakedown.sh",
     "auth:bootstrap-admin": "tsx --env-file-if-exists=.env.local src/cli/bootstrap-admin.ts",
     "auth:provision-user": "tsx --env-file-if-exists=.env.local src/cli/provision-user.ts",
     "auth:recover-account": "tsx --env-file-if-exists=.env.local src/cli/recover-account.ts",
