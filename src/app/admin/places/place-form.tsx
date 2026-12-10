@@ -108,47 +108,49 @@ export function PlaceForm({
             defaultValue={place?.description ?? ""}
           />
         </div>
-        <div className="form-field">
-          <label htmlFor="place-address">Address</label>
-          <input
-            id="place-address"
-            maxLength={200}
-            name="streetAddress"
-            defaultValue={place?.streetAddress ?? ""}
-          />
-        </div>
-        <div className="form-field">
-          <div className="form-field__label-row">
-            <label htmlFor="place-address-city">Address city</label>
-            <small id="place-address-city-hint">
-              Leave blank if the same as City.
-            </small>
+        <div className="form-grid form-grid--two form-grid--address form-grid__wide">
+          <div className="form-field">
+            <label htmlFor="place-address">Address</label>
+            <input
+              id="place-address"
+              maxLength={200}
+              name="streetAddress"
+              defaultValue={place?.streetAddress ?? ""}
+            />
           </div>
-          <input
-            aria-describedby="place-address-city-hint"
-            id="place-address-city"
-            maxLength={120}
-            name="addressCity"
-            defaultValue={place?.addressCity ?? ""}
-          />
-        </div>
-        <div className="form-field">
-          <label htmlFor="place-address-two">Address Line 2</label>
-          <input
-            id="place-address-two"
-            maxLength={120}
-            name="addressLine2"
-            defaultValue={place?.addressLine2 ?? ""}
-          />
-        </div>
-        <div className="form-field">
-          <label htmlFor="place-postal">Postal code</label>
-          <input
-            id="place-postal"
-            maxLength={32}
-            name="postalCode"
-            defaultValue={place?.postalCode ?? ""}
-          />
+          <div className="form-field">
+            <label htmlFor="place-address-two">Address Line 2</label>
+            <input
+              id="place-address-two"
+              maxLength={120}
+              name="addressLine2"
+              defaultValue={place?.addressLine2 ?? ""}
+            />
+          </div>
+          <div className="form-field">
+            <div className="form-field__label-row">
+              <label htmlFor="place-address-city">Address city</label>
+              <small id="place-address-city-hint">
+                Leave blank if the same as City.
+              </small>
+            </div>
+            <input
+              aria-describedby="place-address-city-hint"
+              id="place-address-city"
+              maxLength={120}
+              name="addressCity"
+              defaultValue={place?.addressCity ?? ""}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="place-postal">Postal code</label>
+            <input
+              id="place-postal"
+              maxLength={32}
+              name="postalCode"
+              defaultValue={place?.postalCode ?? ""}
+            />
+          </div>
         </div>
         <div className="form-field">
           <label htmlFor="place-phone">Phone</label>

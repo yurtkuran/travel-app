@@ -140,7 +140,6 @@ export interface ModerationDetail extends ModerationListItem {
   phone: string | null;
   postalCode: string | null;
   recommendedOn: string | null;
-  sourceType: string | null;
   sourceUrl: string | null;
   streetAddress: string | null;
   submissionNotes: string | null;
@@ -166,7 +165,6 @@ export async function getSubmissionForModeration(
            p.phone,
            city.name as "cityName",
            category.name as "categoryName",
-           provenance.source_type as "sourceType",
            provenance.source_name as "sourceName",
            provenance.source_url as "sourceUrl",
            provenance.recommended_on::text as "recommendedOn",

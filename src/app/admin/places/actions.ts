@@ -28,6 +28,8 @@ import {
   setPlaceArchived,
 } from "@/features/places/server/lifecycle";
 import { placeProfileLinks } from "@/features/places/links";
+import { saveProvenanceFromForm } from "@/features/places/server/provenance-action";
+import type { SubmissionActionState } from "@/features/places/submission-action-state";
 import {
   linksFromFormData,
   PlaceLinkError,
@@ -219,4 +221,21 @@ export async function replaceMediaAction(formData: FormData) {
   }
   revalidatePath(`/admin/places/${placeId}`);
   redirect(`/admin/places/${placeId}?media=replaced`);
+}
+
+export async function updatePlaceProvenanceAction(
+  previous: SubmissionActionState,
+  formData: FormData,
+): Promise<SubmissionActionState> {
+  const session = await requireAdminSession();
+  const id = String(formData.get("placeId") ?? "");
+  const failure = await saveProvenanceFromForm(
+    session.actor,
+    id,
+    previous,
+    formData,
+  );
+  if (failure) return failure;
+  revalidatePath(`/admin/places/${id}`);
+  redirect(`/admin/places/${id}?source=updated`);
 }

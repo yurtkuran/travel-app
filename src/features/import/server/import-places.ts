@@ -383,10 +383,10 @@ async function importPlace(actor: Actor, place: PlannedPlace) {
     if (input.source) {
       await sql`
         insert into place_submission_provenance (
-          place_id, submitter_user_id, source_type, source_name, source_url,
+          place_id, submitter_user_id, source_name, source_url,
           recommended_on, submission_notes
         ) values (
-          ${created.id}, ${actor.id}, ${input.source.type}, ${input.source.name},
+          ${created.id}, ${actor.id}, ${input.source.name},
           ${input.source.url}, ${input.source.recommendedOn}, ${input.source.notes}
         )
       `;

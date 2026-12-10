@@ -99,6 +99,13 @@
       "when": 1796864898120,
       "tag": "0013_publish_draft_images_of_published_places",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796900005696,
+      "tag": "0014_remove_recommendation_source_type",
+      "breakpoints": true
     }
   ]
 }

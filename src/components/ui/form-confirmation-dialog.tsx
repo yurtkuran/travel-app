@@ -53,6 +53,7 @@ export function FormConfirmationDialog({
   open,
   title,
   triggerLabel,
+  triggerVariant,
   variant = "danger",
 }: {
   action: (formData: FormData) => Promise<void> | void;
@@ -73,6 +74,8 @@ export function FormConfirmationDialog({
   title: string;
   /** The trigger button's text, when `open` is not given. */
   triggerLabel?: string;
+  /** The trigger button's style; defaults to match `variant`. */
+  triggerVariant?: "danger" | "secondary";
   variant?: "danger" | "secondary";
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -94,7 +97,9 @@ export function FormConfirmationDialog({
       {isControlled ? null : (
         <button
           className={
-            variant === "danger" ? "button-danger" : "button-secondary"
+            (triggerVariant ?? variant) === "danger"
+              ? "button-danger"
+              : "button-secondary"
           }
           onClick={() => dialogRef.current?.showModal()}
           type="button"

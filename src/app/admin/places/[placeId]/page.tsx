@@ -9,11 +9,17 @@ import { listActiveLinkLabels } from "@/features/places/server/links";
 import { listPlaceMedia } from "@/features/media/server/media";
 import { checkPlaceDeletion } from "@/features/places/server/lifecycle";
 import { getManagedPlace } from "@/features/places/server/management";
+import { getPlaceProvenance } from "@/features/places/server/submissions";
+import { ProvenanceForm } from "@/features/places/provenance-form";
 import {
   listCategories,
   listCities,
 } from "@/features/taxonomy/server/taxonomy";
-import { publicationAction, updatePlaceAction } from "../actions";
+import {
+  publicationAction,
+  updatePlaceAction,
+  updatePlaceProvenanceAction,
+} from "../actions";
 import { PlaceForm } from "../place-form";
 import { MediaManager } from "../media-manager";
 import { PlaceLifecycleMenu } from "../place-lifecycle-menu";
@@ -31,12 +37,13 @@ export default async function EditAdminPlacePage({
     media?: string;
     lifecycle?: string;
     links?: string;
+    source?: string;
   }>;
 }) {
   const { placeId } = await params;
   const query = await searchParams;
   const session = await requireAdminSession();
-  const [place, cities, categories, media, labels, deletion] =
+  const [place, cities, categories, media, labels, deletion, provenance] =
     await Promise.all([
       getManagedPlace(session.actor, placeId),
       listCities(session.actor, { pageSize: 100 }),
@@ -44,6 +51,7 @@ export default async function EditAdminPlacePage({
       listPlaceMedia(placeId, "all"),
       listActiveLinkLabels(),
       checkPlaceDeletion(session.actor, placeId),
+      getPlaceProvenance(session.actor, placeId),
     ]);
   if (!place || !deletion) notFound();
   const archived = place.status === "archived";
@@ -149,6 +157,9 @@ export default async function EditAdminPlacePage({
       {query.links === "updated" ? (
         <FeedbackBanner>Links updated.</FeedbackBanner>
       ) : null}
+      {query.source === "updated" ? (
+        <FeedbackBanner>How you found it updated.</FeedbackBanner>
+      ) : null}
       {query.links === "invalid" ? (
         <FeedbackBanner tone="error">
           The links could not be saved. Give every link a label and a public
@@ -164,6 +175,12 @@ export default async function EditAdminPlacePage({
       />
       <PlaceLinksForm labels={labels} links={place.links} placeId={place.id} />
       <MediaManager items={media} placeId={place.id} />
+      <ProvenanceForm
+        action={updatePlaceProvenanceAction}
+        placeId={place.id}
+        provenance={provenance}
+        variant="card"
+      />
     </>
   );
 }

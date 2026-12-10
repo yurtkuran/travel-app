@@ -171,7 +171,7 @@ test.describe("authentication boundaries", () => {
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Add a place" })).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Administration" }),
+      page.getByRole("link", { exact: true, name: "Admin" }),
     ).toHaveCount(0);
 
     await page.goto("/my");
@@ -209,7 +209,7 @@ test.describe("authentication boundaries", () => {
       page.getByRole("heading", { name: "Admin dashboard" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Administration" }),
+      page.getByRole("link", { exact: true, name: "Admin" }),
     ).toHaveAttribute("aria-current", "page");
     await expect(
       page.getByRole("navigation", { name: "Administration navigation" }),
@@ -374,8 +374,9 @@ test.describe("authentication boundaries", () => {
     });
     await expect(page.getByLabel("Date recommended")).toHaveValue(localToday);
     await page.getByLabel("Place name").fill(placeName);
-    await page.getByLabel("Source type").selectOption("publication");
-    await page.getByLabel("Source name").fill("Browser Travel Journal");
+    await page
+      .getByLabel("Source", { exact: true })
+      .fill("Browser Travel Journal");
     await page
       .getByLabel("Source URL")
       .fill("https://example.com/browser-travel-journal");
@@ -394,7 +395,7 @@ test.describe("authentication boundaries", () => {
     await expect(page.getByText("Draft", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Edit draft" }).click();
     await expect(page).toHaveURL(/\?edit=true$/);
-    await expect(page.getByLabel("Source name")).toHaveValue(
+    await expect(page.getByLabel("Source", { exact: true })).toHaveValue(
       "Browser Travel Journal",
     );
     await page
@@ -435,6 +436,19 @@ test.describe("authentication boundaries", () => {
     await expect(
       page.getByText("Visible only to you and administrators."),
     ).toBeVisible();
+
+    // A pending submission can still be corrected without leaving the queue.
+    await page.getByRole("link", { name: "Edit submission" }).click();
+    await page.getByLabel("Postal code").fill("10014");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page).toHaveURL(/\?updated=pending$/);
+    await expect(page.getByRole("status")).toContainText(
+      "still waiting for review",
+    );
+    await expect(
+      page.getByText("Pending review", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("10014", { exact: true })).toBeVisible();
   });
 
   test("allows an administrator to publish without exposing provenance", async ({
@@ -474,6 +488,39 @@ test.describe("authentication boundaries", () => {
         "Private provenance for the submitter and administrators.",
       ),
     ).toHaveCount(0);
+  });
+
+  test("lets the submitter and an administrator edit how a place was found after approval", async ({
+    page,
+  }) => {
+    expect(browserSubmissionId).toBeTruthy();
+    await signIn(page, user.email);
+    await page.goto(`/my/submissions/${browserSubmissionId}`);
+    await expect(
+      page.getByRole("link", { name: "Edit submission" }),
+    ).toHaveCount(0);
+    await page.getByRole("link", { name: "Edit how you found it" }).click();
+    await expect(page.getByLabel("Place name")).toHaveCount(0);
+    await page.getByLabel("Source", { exact: true }).fill("Browser Walk-by");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page).toHaveURL(/\?updated=source$/);
+    await expect(page.getByText("Browser Walk-by")).toBeVisible();
+
+    await page.context().clearCookies();
+    await signIn(page, admin.email);
+    await page.goto(`/admin/places/${browserSubmissionId}`);
+    const section = page.getByRole("region", { name: "How you found it" });
+    await expect(section.getByLabel("Source", { exact: true })).toHaveValue(
+      "Browser Walk-by",
+    );
+    await section
+      .getByLabel("Source", { exact: true })
+      .fill("Browser Drive-by");
+    await section.getByRole("button", { name: "Save" }).click();
+    await expect(page).toHaveURL(/\?source=updated$/);
+    await expect(section.getByLabel("Source", { exact: true })).toHaveValue(
+      "Browser Drive-by",
+    );
   });
 
   test("keeps a user's visit ratings and notes private", async ({ page }) => {

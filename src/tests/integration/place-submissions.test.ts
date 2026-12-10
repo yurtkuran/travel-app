@@ -8,10 +8,12 @@ import { AuthorizationError, type Actor } from "@/features/auth/permissions";
 import {
   createPlaceDraft,
   getOwnSubmission,
+  getPlaceProvenance,
   isSafePublicHttpsUrl,
   listOwnSubmissions,
   PlaceSubmissionError,
   updatePlaceDraft,
+  updatePlaceProvenance,
 } from "@/features/places/server/submissions";
 
 import {
@@ -54,7 +56,6 @@ describe("place submission lifecycle", () => {
       {
         name: "  A   Future Place  ",
         sourceName: "A trusted friend",
-        sourceType: "friend",
         submissionNotes: "  Keep this context private.  ",
       },
       "draft",
@@ -65,7 +66,6 @@ describe("place submission lifecycle", () => {
     expect(detail).toMatchObject({
       name: "A Future Place",
       sourceName: "A trusted friend",
-      sourceType: "friend",
       status: "draft",
       submissionNotes: "Keep this context private.",
     });
@@ -84,7 +84,7 @@ describe("place submission lifecycle", () => {
   test("lets only the owner update and submit a private draft", async () => {
     const draft = await createPlaceDraft(
       actor,
-      { name: "Draft to refine", sourceType: "friend" },
+      { name: "Draft to refine" },
       "draft",
     );
     createdPlaceIds.push(draft.id);
@@ -106,7 +106,6 @@ describe("place submission lifecycle", () => {
         cityId,
         name: "Refined draft",
         sourceName: "Trusted traveler",
-        sourceType: "friend",
       },
       "draft",
     );
@@ -124,16 +123,111 @@ describe("place submission lifecycle", () => {
         cityId,
         name: "Refined draft",
         sourceName: "Trusted traveler",
-        sourceType: "friend",
       },
       "submit",
     );
     expect(await getOwnSubmission(actor, draft.id)).toMatchObject({
       status: "pending_review",
     });
+  });
+
+  test("lets the owner edit a submission until it is reviewed", async () => {
+    const complete = {
+      categoryId: seededTaxonomy.categories.restaurant,
+      cityId,
+      name: "Pending place",
+    };
+    const submitted = await createPlaceDraft(actor, complete, "submit");
+    createdPlaceIds.push(submitted.id);
+    await sql`update places set submitted_at = '2026-01-01T00:00:00Z' where id = ${submitted.id}`;
+
+    const edited = await updatePlaceDraft(
+      actor,
+      submitted.id,
+      { ...complete, name: "Pending place, corrected" },
+      "submit",
+    );
+    expect(edited).toMatchObject({
+      status: "pending_review",
+      wasPending: true,
+    });
+    const [queued] = await sql<{ name: string; submittedAt: string }[]>`
+      select name, submitted_at::text as "submittedAt" from places where id = ${submitted.id}
+    `;
+    // Editing keeps the submission's place in the review queue.
+    expect(queued).toEqual({
+      name: "Pending place, corrected",
+      submittedAt: "2026-01-01 00:00:00+00",
+    });
+
     await expect(
-      updatePlaceDraft(actor, draft.id, { name: "Too late" }, "draft"),
+      updatePlaceDraft(otherActor, submitted.id, complete, "submit"),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    await updatePlaceDraft(actor, submitted.id, complete, "draft");
+    expect(await getOwnSubmission(actor, submitted.id)).toMatchObject({
+      status: "draft",
+    });
+
+    await sql`update places set status = 'published', slug = ${`approved-${randomUUID()}`} where id = ${submitted.id}`;
+    await expect(
+      updatePlaceDraft(actor, submitted.id, { name: "Too late" }, "draft"),
     ).rejects.toBeInstanceOf(PlaceSubmissionError);
+  });
+
+  test("lets the owner and administrators edit how a place was found after approval", async () => {
+    const submitted = await createPlaceDraft(
+      actor,
+      {
+        categoryId: seededTaxonomy.categories.restaurant,
+        cityId,
+        name: "Approved place",
+        sourceName: "A friend",
+      },
+      "submit",
+    );
+    createdPlaceIds.push(submitted.id);
+    await sql`update places set status = 'published', slug = ${`approved-${randomUUID()}`} where id = ${submitted.id}`;
+
+    await updatePlaceProvenance(actor, submitted.id, {
+      recommendedOn: "2007-05-01",
+      sourceName: "Food & Wine",
+      sourceUrl: "example.com/story",
+    });
+    expect(await getOwnSubmission(actor, submitted.id)).toMatchObject({
+      recommendedOn: "2007-05-01",
+      sourceName: "Food & Wine",
+      sourceUrl: "https://example.com/story",
+      status: "published",
+    });
+
+    await expect(
+      updatePlaceProvenance(otherActor, submitted.id, { sourceName: "Nope" }),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    const admin: Actor = { id: otherActor.id, role: "admin" };
+    await updatePlaceProvenance(admin, submitted.id, { sourceName: "Walk-by" });
+    expect(await getPlaceProvenance(admin, submitted.id)).toEqual({
+      recommendedOn: null,
+      sourceName: "Walk-by",
+      sourceUrl: null,
+      submissionNotes: null,
+    });
+
+    // A place with no provenance yet, such as one an admin added, gets one.
+    await sql`delete from place_submission_provenance where place_id = ${submitted.id}`;
+    await updatePlaceProvenance(admin, submitted.id, {
+      sourceName: "Drive-by",
+    });
+    expect(await getPlaceProvenance(admin, submitted.id)).toMatchObject({
+      sourceName: "Drive-by",
+    });
+
+    const [audit] = await sql<{ count: number }[]>`
+      select count(*)::int as count from audit_events
+       where target_id = ${submitted.id} and action = 'place.provenance_updated'
+    `;
+    expect(audit?.count).toBe(3);
   });
 
   test("keeps the entered recommendation date when a draft is updated", async () => {
@@ -177,7 +271,6 @@ describe("place submission lifecycle", () => {
         description: "A place ready for administrator review.",
         name: `Submitted Place ${randomUUID()}`,
         recommendedOn: "2026-11-02",
-        sourceType: "publication",
         sourceUrl: "https://example.com/travel/story",
       },
       "submit",

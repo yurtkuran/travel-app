@@ -6,6 +6,7 @@ import { formatPhoneForCity } from "@/features/places/server/phone";
 
 import { getSqlClient } from "@/db/client";
 import {
+  hasCapability,
   requireCapability,
   requireOwnership,
   type Actor,
@@ -21,15 +22,6 @@ import { isSafePublicHttpsUrl } from "@/features/places/server/urls";
 export { isSafePublicHttpsUrl };
 
 type Transaction = postgres.TransactionSql<Record<string, never>>;
-
-export const recommendationSourceTypes = [
-  "friend",
-  "instagram",
-  "publication",
-  "website",
-  "guidebook",
-  "other",
-] as const;
 
 const compactText = (value: string) => value.trim().replace(/\s+/g, " ");
 const optionalText = (maximum: number, label: string, compact = true) =>
@@ -99,12 +91,7 @@ export const placeDraftSchema = z.object({
     .transform((value) => value || undefined)
     .optional()
     .default(""),
-  sourceName: optionalText(160, "Source name"),
-  sourceType: z
-    .union([z.enum(recommendationSourceTypes), z.literal("")])
-    .optional()
-    .default("")
-    .transform((value) => value || undefined),
+  sourceName: optionalText(160, "Source"),
   sourceUrl: optionalHttpsUrl,
   streetAddress: optionalText(200, "Address"),
   submissionNotes: optionalText(5000, "Submission notes", false),
@@ -112,6 +99,22 @@ export const placeDraftSchema = z.object({
 });
 
 export type PlaceDraftInput = z.input<typeof placeDraftSchema>;
+
+/** The private "How you found it" details, editable after a decision. */
+export const placeProvenanceSchema = placeDraftSchema.pick({
+  recommendedOn: true,
+  sourceName: true,
+  sourceUrl: true,
+  submissionNotes: true,
+});
+export type PlaceProvenanceInput = z.input<typeof placeProvenanceSchema>;
+
+export interface PlaceProvenance {
+  recommendedOn: string | null;
+  sourceName: string | null;
+  sourceUrl: string | null;
+  submissionNotes: string | null;
+}
 export type SubmissionIntent = "draft" | "submit";
 
 export class PlaceSubmissionError extends Error {
@@ -238,7 +241,6 @@ export async function createPlaceDraft(
       insert into place_submission_provenance (
         place_id,
         submitter_user_id,
-        source_type,
         source_name,
         source_url,
         recommended_on,
@@ -246,7 +248,6 @@ export async function createPlaceDraft(
       ) values (
         ${place.id},
         ${actor.id},
-        ${input.sourceType || null},
         ${input.sourceName || null},
         ${input.sourceUrl || null},
         ${input.recommendedOn || null},
@@ -297,9 +298,13 @@ export async function updatePlaceDraft(
     `;
     if (!draft) throw new PlaceSubmissionError("Draft not found");
     requireOwnership(actor, draft.submittedByUserId ?? "");
-    if (draft.status !== "draft") {
-      throw new PlaceSubmissionError("Only private drafts can be edited");
+    // A submission can be edited until an administrator decides on it.
+    if (draft.status !== "draft" && draft.status !== "pending_review") {
+      throw new PlaceSubmissionError(
+        "This submission has already been reviewed and can no longer be edited",
+      );
     }
+    const wasPending = draft.status === "pending_review";
 
     await assertAvailableTaxonomy(transaction, input);
     const phone = await formatPhoneForCity(
@@ -320,15 +325,16 @@ export async function updatePlaceDraft(
              postal_code = ${input.postalCode || null},
              phone = ${phone || null},
              status = ${status},
-             submitted_at = ${intent === "submit" ? new Date().toISOString() : null},
+             -- An edited pending submission keeps its place in the queue.
+             submitted_at = case when ${intent === "submit"}
+                                 then coalesce(submitted_at, now()) end,
              updated_by_user_id = ${actor.id},
              updated_at = now()
        where id = ${placeId}
     `;
     await transaction`
       update place_submission_provenance
-         set source_type = ${input.sourceType || null},
-             source_name = ${input.sourceName || null},
+         set source_name = ${input.sourceName || null},
              source_url = ${input.sourceUrl || null},
              recommended_on = ${input.recommendedOn || null},
              submission_notes = ${input.submissionNotes || null},
@@ -344,12 +350,20 @@ export async function updatePlaceDraft(
       values (
         'user',
         ${actor.id},
-        ${intent === "submit" ? "place.submitted" : "place.draft_updated"},
+        ${
+          intent === "draft"
+            ? wasPending
+              ? "place.returned_to_draft"
+              : "place.draft_updated"
+            : wasPending
+              ? "place.submission_updated"
+              : "place.submitted"
+        },
         'place',
         ${placeId}
       )
     `;
-    return { id: placeId, status };
+    return { id: placeId, status, wasPending };
   });
 }
 
@@ -391,7 +405,6 @@ export interface OwnedSubmissionDetail extends SubmissionListItem {
   moderationReason: string | null;
   recommendedOn: string | null;
   sourceName: string | null;
-  sourceType: string | null;
   sourceUrl: string | null;
   streetAddress: string | null;
   submissionNotes: string | null;
@@ -420,7 +433,6 @@ export async function getOwnSubmission(actor: Actor, placeId: string) {
            p.submitted_by_user_id as "submittedByUserId",
            c.name as "cityName",
            cat.name as "categoryName",
-           provenance.source_type as "sourceType",
            provenance.source_name as "sourceName",
            provenance.source_url as "sourceUrl",
            provenance.recommended_on::text as "recommendedOn",
@@ -455,4 +467,69 @@ export async function listSubmissionTaxonomy(actor: Actor) {
     `,
   ]);
   return { categories, cities };
+}
+
+/** An administrator's view of a place's private "How you found it" details. */
+export async function getPlaceProvenance(
+  actor: Actor,
+  placeId: string,
+): Promise<PlaceProvenance | null> {
+  requireCapability(actor, "places.manageAny");
+  const [provenance] = await getSqlClient()<PlaceProvenance[]>`
+    select source_name as "sourceName",
+           source_url as "sourceUrl",
+           recommended_on::text as "recommendedOn",
+           submission_notes as "submissionNotes"
+      from place_submission_provenance
+     where place_id = ${placeId}
+  `;
+  return provenance ?? null;
+}
+
+/**
+ * Updates the private "How you found it" details. The submitter may do this
+ * at any time, including after approval; administrators may do it for any
+ * place, which also covers places they added or imported.
+ */
+export async function updatePlaceProvenance(
+  actor: Actor,
+  placeId: string,
+  rawInput: PlaceProvenanceInput,
+) {
+  const input = placeProvenanceSchema.parse(rawInput);
+  const isAdministrator = hasCapability(actor.role, "places.manageAny");
+  if (!isAdministrator) requireCapability(actor, "submissions.manageOwn");
+  await getSqlClient().begin(async (transaction) => {
+    const [place] = await transaction<{ submittedByUserId: string | null }[]>`
+      select submitted_by_user_id as "submittedByUserId"
+        from places
+       where id = ${placeId}
+       for update
+    `;
+    if (!place) throw new PlaceSubmissionError("Place not found");
+    if (!isAdministrator)
+      requireOwnership(actor, place.submittedByUserId ?? "");
+    await transaction`
+      insert into place_submission_provenance (
+        place_id, submitter_user_id, source_name, source_url, recommended_on, submission_notes
+      ) values (
+        ${placeId},
+        ${place.submittedByUserId ?? actor.id},
+        ${input.sourceName || null},
+        ${input.sourceUrl || null},
+        ${input.recommendedOn || null},
+        ${input.submissionNotes || null}
+      )
+      on conflict (place_id) do update
+        set source_name = excluded.source_name,
+            source_url = excluded.source_url,
+            recommended_on = excluded.recommended_on,
+            submission_notes = excluded.submission_notes,
+            updated_at = now()
+    `;
+    await transaction`
+      insert into audit_events (actor_type, actor_user_id, action, target_type, target_id)
+      values ('user', ${actor.id}, 'place.provenance_updated', 'place', ${placeId})
+    `;
+  });
 }

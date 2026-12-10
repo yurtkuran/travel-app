@@ -27,7 +27,6 @@ function submissionInput(formData: FormData) {
     postalCode: String(formData.get("postalCode") ?? ""),
     recommendedOn: String(formData.get("recommendedOn") ?? ""),
     sourceName: String(formData.get("sourceName") ?? ""),
-    sourceType: String(formData.get("sourceType") ?? ""),
     sourceUrl: String(formData.get("sourceUrl") ?? ""),
     streetAddress: String(formData.get("streetAddress") ?? ""),
     submissionNotes: String(formData.get("submissionNotes") ?? ""),
@@ -133,6 +132,6 @@ export async function updateSubmissionAction(
   }
 
   redirect(
-    `/my/submissions/${result.id}?updated=${result.status === "draft" ? "draft" : "submitted"}`,
+    `/my/submissions/${result.id}?updated=${result.status === "draft" ? "draft" : result.wasPending ? "pending" : "submitted"}`,
   );
 }

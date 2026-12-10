@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { recommendationSourceTypes } from "@/features/places/server/submissions";
-
 const text = (max: number) =>
   z
     .string()
@@ -52,7 +50,6 @@ const bundlePlaceSchema = z.object({
   /** Where the place was recommended; kept private, like a submission's. */
   source: z
     .object({
-      type: z.enum(recommendationSourceTypes),
       name: text(160),
       url: text(2048),
       recommendedOn: isoDate.nullish().transform((value) => value || null),

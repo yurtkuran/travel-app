@@ -44,7 +44,11 @@ export default async function ReviewPlacePage({
       {query.saved ? <FeedbackBanner>Review published.</FeedbackBanner> : null}
       {query.deleted ? <FeedbackBanner>Review deleted.</FeedbackBanner> : null}
       <section className="detail-panel review-editor">
-        <form action={saveReviewAction} className="stacked-form">
+        <form
+          action={saveReviewAction}
+          className="stacked-form"
+          id="review-form"
+        >
           <input name="placeId" type="hidden" value={place.id} />
           <input name="slug" type="hidden" value={place.slug} />
           <label>
@@ -92,24 +96,27 @@ export default async function ReviewPlacePage({
               defaultValue={review?.text ?? ""}
             />
           </label>
-          <button className="button-primary" type="submit">
+        </form>
+        <div className="review-editor__actions">
+          <button className="button-primary" form="review-form" type="submit">
             {review ? "Update review" : "Publish review"}
           </button>
-        </form>
-        {review ? (
-          <FormConfirmationDialog
-            action={deleteReviewAction}
-            confirmLabel="Delete review"
-            description="This permanently removes your public review and its ratings from the place aggregates. Private visits are unaffected."
-            fields={{
-              placeId: place.id,
-              reviewId: review.id,
-              slug: place.slug,
-            }}
-            title="Delete your review?"
-            triggerLabel="Delete review"
-          />
-        ) : null}
+          {review ? (
+            <FormConfirmationDialog
+              action={deleteReviewAction}
+              confirmLabel="Delete review"
+              description="This permanently removes your public review and its ratings from the place aggregates. Private visits are unaffected."
+              fields={{
+                placeId: place.id,
+                reviewId: review.id,
+                slug: place.slug,
+              }}
+              title="Delete your review?"
+              triggerLabel="Delete review"
+              triggerVariant="secondary"
+            />
+          ) : null}
+        </div>
       </section>
     </>
   );

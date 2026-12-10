@@ -49,6 +49,7 @@ export function SubmissionForm({
   // hydration because the server's date (UTC) can differ from the browser's.
   const recommendedOnRef = useRef<HTMLInputElement>(null);
   const isNew = !submission;
+  const awaitingReview = submission?.status === "pending_review";
   useEffect(() => {
     const input = recommendedOnRef.current;
     if (!isNew || !input || input.value) return;
@@ -191,7 +192,7 @@ export function SubmissionForm({
             the region and country context.
           </p>
         </div>
-        <div className="form-grid form-grid--two">
+        <div className="form-grid form-grid--two form-grid--address">
           <div className="form-field">
             <label htmlFor="submission-street">Address</label>
             <input
@@ -200,6 +201,15 @@ export function SubmissionForm({
               maxLength={200}
               name="streetAddress"
               defaultValue={submission?.streetAddress ?? ""}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="submission-address-two">Address Line 2</label>
+            <input
+              id="submission-address-two"
+              maxLength={120}
+              name="addressLine2"
+              defaultValue={submission?.addressLine2 ?? ""}
             />
           </div>
           <div className="form-field">
@@ -216,15 +226,6 @@ export function SubmissionForm({
               maxLength={120}
               name="addressCity"
               defaultValue={submission?.addressCity ?? ""}
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="submission-address-two">Address Line 2</label>
-            <input
-              id="submission-address-two"
-              maxLength={120}
-              name="addressLine2"
-              defaultValue={submission?.addressLine2 ?? ""}
             />
           </div>
           <div className="form-field">
@@ -274,27 +275,12 @@ export function SubmissionForm({
         </div>
         <div className="form-grid form-grid--two">
           <div className="form-field">
-            <label htmlFor="submission-source-type">Source type</label>
-            <select
-              id="submission-source-type"
-              name="sourceType"
-              defaultValue={submission?.sourceType ?? ""}
-            >
-              <option value="">Not specified</option>
-              <option value="friend">Friend</option>
-              <option value="instagram">Instagram</option>
-              <option value="publication">Travel publication or blog</option>
-              <option value="website">Website</option>
-              <option value="guidebook">Guidebook</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor="submission-source-name">Source name</label>
+            <label htmlFor="submission-source-name">Source</label>
             <input
               id="submission-source-name"
               maxLength={160}
               name="sourceName"
+              placeholder="A friend, Food & Wine, walked by…"
               defaultValue={submission?.sourceName ?? ""}
             />
           </div>
@@ -356,10 +342,17 @@ export function SubmissionForm({
       </fieldset>
 
       <div className="submission-form__actions">
-        <p>
-          Saving keeps the draft private. Submitting sends it to the
-          administration review queue.
-        </p>
+        {awaitingReview ? (
+          <p>
+            Saving keeps your place in the review queue. Moving it back to
+            drafts takes it out of the queue until you submit it again.
+          </p>
+        ) : (
+          <p>
+            Saving keeps the draft private. Submitting sends it to the
+            administration review queue.
+          </p>
+        )}
         <div>
           <button
             className="button-secondary"
@@ -368,7 +361,11 @@ export function SubmissionForm({
             type="submit"
             value="draft"
           >
-            {submission ? "Save changes" : "Save draft"}
+            {awaitingReview
+              ? "Move back to drafts"
+              : submission
+                ? "Save changes"
+                : "Save draft"}
           </button>
           <button
             className="button-primary"
@@ -377,7 +374,11 @@ export function SubmissionForm({
             type="submit"
             value="submit"
           >
-            {pending ? "Saving…" : "Submit for review"}
+            {pending
+              ? "Saving…"
+              : awaitingReview
+                ? "Save changes"
+                : "Submit for review"}
           </button>
         </div>
       </div>

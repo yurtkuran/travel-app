@@ -17,7 +17,7 @@ export function PublicHeader({ session }: { session: CurrentSession | null }) {
           <NavLink href="/cities">Cities</NavLink>
           <NavLink href="/categories">Categories</NavLink>
           {session?.actor.role === "admin" ? (
-            <NavLink href="/admin">Administration</NavLink>
+            <NavLink href="/admin">Admin</NavLink>
           ) : null}
         </nav>
         <div className="header-actions">
