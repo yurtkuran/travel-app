@@ -22,6 +22,11 @@ import {
   updateCanonicalPlace,
   updatePlaceLinks,
 } from "@/features/places/server/management";
+import {
+  deletePlace,
+  PlaceDeletionBlockedError,
+  setPlaceArchived,
+} from "@/features/places/server/lifecycle";
 import { placeProfileLinks } from "@/features/places/links";
 import {
   linksFromFormData,
@@ -87,6 +92,32 @@ export async function publicationAction(formData: FormData) {
   redirect(
     `/admin/places/${id}?publication=${publish ? "published" : "unpublished"}`,
   );
+}
+
+export async function archivePlaceAction(formData: FormData) {
+  const session = await requireAdminSession();
+  const id = String(formData.get("placeId") ?? "");
+  const archive = formData.get("intent") === "archive";
+  await setPlaceArchived(session.actor, id, archive);
+  revalidatePath("/admin/places");
+  redirect(
+    `/admin/places/${id}?lifecycle=${archive ? "archived" : "restored"}`,
+  );
+}
+
+export async function deletePlaceAction(formData: FormData) {
+  const session = await requireAdminSession();
+  const id = String(formData.get("placeId") ?? "");
+  try {
+    await deletePlace(session.actor, id);
+  } catch (error) {
+    if (error instanceof PlaceDeletionBlockedError) {
+      redirect(`/admin/places/${id}?lifecycle=blocked`);
+    }
+    throw error;
+  }
+  revalidatePath("/admin/places");
+  redirect("/admin/places?deleted=true");
 }
 
 export async function uploadMediaAction(formData: FormData) {

@@ -88,7 +88,7 @@ const managedPlaceListSchema = z.object({
     .default("recent")
     .catch("recent"),
   status: z
-    .enum(["all", "published", "unpublished", "needs_category"])
+    .enum(["all", "published", "unpublished", "needs_category", "archived"])
     .default("all")
     .catch("all"),
 });
@@ -193,12 +193,15 @@ export async function listManagedPlaces(
   const input = managedPlaceListSchema.parse(rawInput);
   const offset = (input.page - 1) * input.pageSize;
   const sql = getSqlClient();
+  // Archived places show only when asked for; "all" means active ones.
   const statusFilter = () =>
-    input.status === "all"
-      ? sql``
-      : input.status === "needs_category"
-        ? sql`and not category.is_active`
-        : sql`and p.status = ${input.status}`;
+    input.status === "archived"
+      ? sql`p.status = 'archived'`
+      : input.status === "published" || input.status === "unpublished"
+        ? sql`p.status = ${input.status}`
+        : input.status === "needs_category"
+          ? sql`p.status in ('published', 'unpublished') and not category.is_active`
+          : sql`p.status in ('published', 'unpublished')`;
   const order =
     input.sort === "name"
       ? sql`p.name, p.id`
@@ -210,18 +213,16 @@ export async function listManagedPlaces(
       select p.id, p.name, p.slug, p.status, p.city_id as "cityId", p.category_id as "categoryId", p.description, p.type_label as "typeLabel", p.street_address as "streetAddress", p.address_line_2 as "addressLine2", p.address_city as "addressCity", p.postal_code as "postalCode", p.phone, p.latitude::text as latitude, p.longitude::text as longitude, ${sql.unsafe(primaryLinkColumns)}, p.updated_at::text as "updatedAt", city.name as "cityName", category.name as "categoryName"
       from places p join cities city on city.id = p.city_id join categories category on category.id = p.category_id
       left join lateral (${sql.unsafe(primaryLinkSelect)}) links on true
-      where p.status in ('published', 'unpublished')
+      where ${statusFilter()}
         and (${input.q} = '' or position(lower(${input.q}) in lower(concat_ws(' ', p.name, city.name, category.name))) > 0)
-        ${statusFilter()}
       order by ${order}
       limit ${input.pageSize} offset ${offset}
     `,
     sql<{ total: number }[]>`
       select count(*)::integer as total
       from places p join cities city on city.id = p.city_id join categories category on category.id = p.category_id
-      where p.status in ('published', 'unpublished')
+      where ${statusFilter()}
         and (${input.q} = '' or position(lower(${input.q}) in lower(concat_ws(' ', p.name, city.name, category.name))) > 0)
-        ${statusFilter()}
     `,
   ]);
   return {

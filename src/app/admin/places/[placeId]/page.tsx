@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { requireAdminSession } from "@/features/auth/server/session";
 import { listActiveLinkLabels } from "@/features/places/server/links";
 import { listPlaceMedia } from "@/features/media/server/media";
+import { checkPlaceDeletion } from "@/features/places/server/lifecycle";
 import { getManagedPlace } from "@/features/places/server/management";
 import {
   listCategories,
@@ -15,6 +16,7 @@ import {
 import { publicationAction, updatePlaceAction } from "../actions";
 import { PlaceForm } from "../place-form";
 import { MediaManager } from "../media-manager";
+import { PlaceLifecycleMenu } from "../place-lifecycle-menu";
 import { PlaceLinksForm } from "../place-links-form";
 
 export default async function EditAdminPlacePage({
@@ -27,20 +29,24 @@ export default async function EditAdminPlacePage({
     updated?: string;
     publication?: string;
     media?: string;
+    lifecycle?: string;
     links?: string;
   }>;
 }) {
   const { placeId } = await params;
   const query = await searchParams;
   const session = await requireAdminSession();
-  const [place, cities, categories, media, labels] = await Promise.all([
-    getManagedPlace(session.actor, placeId),
-    listCities(session.actor, { pageSize: 100 }),
-    listCategories(session.actor, { pageSize: 100 }),
-    listPlaceMedia(placeId, "all"),
-    listActiveLinkLabels(),
-  ]);
-  if (!place) notFound();
+  const [place, cities, categories, media, labels, deletion] =
+    await Promise.all([
+      getManagedPlace(session.actor, placeId),
+      listCities(session.actor, { pageSize: 100 }),
+      listCategories(session.actor, { pageSize: 100 }),
+      listPlaceMedia(placeId, "all"),
+      listActiveLinkLabels(),
+      checkPlaceDeletion(session.actor, placeId),
+    ]);
+  if (!place || !deletion) notFound();
+  const archived = place.status === "archived";
   // Imported places may sit in the inactive placeholder category, or a
   // category may have been retired; either way one must be chosen first.
   const needsCategory = !categories.items.some(
@@ -68,7 +74,7 @@ export default async function EditAdminPlacePage({
                 title={`Unpublish ${place.name}?`}
                 triggerLabel="Unpublish"
               />
-            ) : needsCategory ? null : (
+            ) : needsCategory || archived ? null : (
               <form action={publicationAction}>
                 <input name="placeId" type="hidden" value={place.id} />
                 <input name="intent" type="hidden" value="publish" />
@@ -77,12 +83,24 @@ export default async function EditAdminPlacePage({
                 </button>
               </form>
             )}
+            <PlaceLifecycleMenu
+              deletion={deletion}
+              placeId={place.id}
+              placeName={place.name}
+              status={place.status}
+            />
           </div>
         }
         divider={false}
         status={
           <StatusBadge
-            tone={place.status === "published" ? "positive" : "warning"}
+            tone={
+              place.status === "published"
+                ? "positive"
+                : archived
+                  ? "neutral"
+                  : "warning"
+            }
           >
             {place.status}
           </StatusBadge>
@@ -93,7 +111,23 @@ export default async function EditAdminPlacePage({
         <FeedbackBanner>Place created and published.</FeedbackBanner>
       ) : null}
       {query.updated ? <FeedbackBanner>Place updated.</FeedbackBanner> : null}
-      {needsCategory ? (
+      {archived ? (
+        <FeedbackBanner>
+          This place is archived: it is hidden from the public and from the
+          Places list, and its history is kept. Restore it from the ⋯ menu to
+          publish it again.
+        </FeedbackBanner>
+      ) : null}
+      {query.lifecycle === "restored" ? (
+        <FeedbackBanner>Place restored as unpublished.</FeedbackBanner>
+      ) : null}
+      {query.lifecycle === "blocked" ? (
+        <FeedbackBanner tone="error">
+          The place could not be deleted because other records now depend on it.
+          Archive it instead.
+        </FeedbackBanner>
+      ) : null}
+      {needsCategory && !archived ? (
         <FeedbackBanner tone="error">
           Choose a category for this place and save before publishing it. Its
           current category, {place.categoryName}, is not available to the
