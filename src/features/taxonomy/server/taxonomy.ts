@@ -133,9 +133,14 @@ async function availableCitySlug(
   transaction: Transaction,
   base: string,
   identity: string,
+  /** The city being renamed, whose own slug does not count as taken. */
+  cityId: string | null = null,
 ) {
   const [existing] = await transaction<{ exists: boolean }[]>`
-    select exists(select 1 from cities where slug = ${base}) as exists
+    select exists(
+      select 1 from cities
+       where slug = ${base} and (${cityId}::uuid is null or id <> ${cityId}::uuid)
+    ) as exists
   `;
   return existing?.exists ? withDeterministicSuffix(base, identity, 180) : base;
 }
@@ -151,19 +156,22 @@ async function availableCategorySlug(
   return existing?.exists ? withDeterministicSuffix(base, identity, 100) : base;
 }
 
+/** The country name, unique identity, and base slug for a city's fields. */
+function cityNaming(input: z.output<typeof createCitySchema>) {
+  const country = countryNameForCode(input.countryCode);
+  if (!country) throw new Error("Validated country code has no country name");
+  const parts = [input.name, input.region, country].filter(Boolean);
+  return {
+    baseSlug: slugify(parts.join(" "), 180),
+    country,
+    identity: parts.join("|").toLocaleLowerCase("en-US"),
+  };
+}
+
 export async function createCity(actor: Actor, rawInput: CreateCityInput) {
   requireCapability(actor, "taxonomy.manage");
   const input = createCitySchema.parse(rawInput);
-  const country = countryNameForCode(input.countryCode);
-  if (!country) throw new Error("Validated country code has no country name");
-  const identity = [input.name, input.region, country]
-    .filter(Boolean)
-    .join("|")
-    .toLocaleLowerCase("en-US");
-  const baseSlug = slugify(
-    [input.name, input.region, country].filter(Boolean).join(" "),
-    180,
-  );
+  const { baseSlug, country, identity } = cityNaming(input);
   const sql = getSqlClient();
 
   try {
@@ -280,6 +288,66 @@ export interface CategoryListItem {
   name: string;
   ratingDimensions: string[];
   slug: string;
+}
+
+export async function getCity(actor: Actor, cityId: string) {
+  requireCapability(actor, "taxonomy.manage");
+  if (!z.uuid().safeParse(cityId).success) return null;
+  const [city] = await getSqlClient()<CityListItem[]>`
+    select id, name, region, country, country_code as "countryCode", slug,
+           is_active as "isActive"
+      from cities
+     where id = ${cityId}
+  `;
+  return city ?? null;
+}
+
+/**
+ * Corrects a city's name, region, or country. Its slug follows the new name,
+ * so the city's public page moves to the new address.
+ */
+export async function updateCity(
+  actor: Actor,
+  cityId: string,
+  rawInput: CreateCityInput,
+) {
+  requireCapability(actor, "taxonomy.manage");
+  const input = createCitySchema.parse(rawInput);
+  const { baseSlug, country, identity } = cityNaming(input);
+  try {
+    return await getSqlClient().begin(async (transaction) => {
+      const slug = await availableCitySlug(
+        transaction,
+        baseSlug,
+        identity,
+        cityId,
+      );
+      const [city] = await transaction<{ id: string; slug: string }[]>`
+        update cities
+           set name = ${input.name},
+               region = ${input.region || null},
+               country = ${country},
+               country_code = ${input.countryCode},
+               slug = ${slug},
+               updated_at = now()
+         where id = ${cityId}
+        returning id, slug
+      `;
+      if (!city) throw new TaxonomyConflictError("City not found");
+      await transaction`
+        insert into audit_events (actor_type, actor_user_id, action, target_type, target_id)
+        values ('user', ${actor.id}, 'city.updated', 'city', ${city.id})
+      `;
+      return city;
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new TaxonomyConflictError(
+        "A city with this name, region, and country already exists",
+      );
+    }
+    throw error;
+  }
 }
 
 export async function listCities(
