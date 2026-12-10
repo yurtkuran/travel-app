@@ -1,8 +1,9 @@
+import Link from "next/link";
+
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Pagination } from "@/components/ui/pagination";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { requireAdminSession } from "@/features/auth/server/session";
 import { countries } from "@/features/taxonomy/countries";
 import {
@@ -94,12 +95,16 @@ export default async function AdminCitiesPage({
                 },
                 {
                   align: "end",
-                  header: "Status",
-                  key: "status",
+                  header: "Action",
+                  key: "action",
                   render: (city) => (
-                    <StatusBadge tone={city.isActive ? "positive" : "neutral"}>
-                      {city.isActive ? "Active" : "Inactive"}
-                    </StatusBadge>
+                    <Link
+                      aria-label={`Edit ${city.name}`}
+                      className="button-secondary"
+                      href={`/admin/cities/${city.id}`}
+                    >
+                      Edit
+                    </Link>
                   ),
                 },
               ]}

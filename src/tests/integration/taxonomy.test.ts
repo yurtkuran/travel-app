@@ -7,9 +7,11 @@ import { AuthorizationError, type Actor } from "@/features/auth/permissions";
 import {
   createCategory,
   createCity,
+  getCity,
   listCategories,
   listCities,
   TaxonomyConflictError,
+  updateCity,
 } from "@/features/taxonomy/server/taxonomy";
 
 import { seededTaxonomy } from "../factories/database";
@@ -96,6 +98,74 @@ describe("taxonomy administration", () => {
         region: "Not a state",
       }),
     ).rejects.toThrow("Select a valid U.S. state");
+  });
+
+  test("corrects a city's name and moves its slug", async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const city = await createCity(admin, {
+      countryCode: "US",
+      name: `Sobona ${suffix}`,
+      region: "California",
+    });
+    createdCityIds.push(city.id);
+    const taken = await createCity(admin, {
+      countryCode: "US",
+      name: `Napa ${suffix}`,
+      region: "California",
+    });
+    createdCityIds.push(taken.id);
+
+    const updated = await updateCity(admin, city.id, {
+      countryCode: "US",
+      name: `  Sonoma   ${suffix} `,
+      region: "California",
+    });
+    expect(updated.slug).toBe(
+      `sonoma-${suffix}-california-united-states`.toLowerCase(),
+    );
+    expect(await getCity(admin, city.id)).toMatchObject({
+      countryCode: "US",
+      name: `Sonoma ${suffix}`,
+      region: "California",
+    });
+    // Saving without a change keeps the city's own slug.
+    expect(
+      (
+        await updateCity(admin, city.id, {
+          countryCode: "US",
+          name: `Sonoma ${suffix}`,
+          region: "California",
+        })
+      ).slug,
+    ).toBe(updated.slug);
+    const [audit] = await sql<{ count: number }[]>`
+      select count(*)::integer from audit_events
+       where action = 'city.updated' and target_id = ${city.id}
+    `;
+    expect(audit?.count).toBe(2);
+
+    await expect(
+      updateCity(admin, city.id, {
+        countryCode: "US",
+        name: `Napa ${suffix}`,
+        region: "California",
+      }),
+    ).rejects.toBeInstanceOf(TaxonomyConflictError);
+    await expect(
+      updateCity(admin, city.id, {
+        countryCode: "US",
+        name: `Sonoma ${suffix}`,
+        region: "Wine Country",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      updateCity(user, city.id, {
+        countryCode: "US",
+        name: `Sonoma ${suffix}`,
+        region: "California",
+      }),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    expect(await getCity(admin, "not-a-uuid")).toBeNull();
   });
 
   test("requires taxonomy capability for mutations", async () => {

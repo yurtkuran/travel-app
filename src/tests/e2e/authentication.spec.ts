@@ -270,7 +270,7 @@ test.describe("authentication boundaries", () => {
       `${taxonomyCityName} was created`,
     );
     await expect(
-      page.getByRole("cell", { name: taxonomyCityName }),
+      page.getByText(taxonomyCityName, { exact: true }),
     ).toBeVisible();
 
     // A label that no link uses can be hidden and deleted from its menu.
@@ -296,6 +296,45 @@ test.describe("authentication boundaries", () => {
     await expect(page).toHaveURL(/updated=deleted$/);
     await expect(page.getByRole("status")).toContainText("Label deleted.");
     await expect(page.getByRole("cell", { name: spareLabel })).toHaveCount(0);
+
+    // A misspelled city is corrected from its edit page.
+    const typoCity = `Sobona ${taxonomySuffix.slice(0, 8)}`;
+    const fixedCity = `Sonoma ${taxonomySuffix.slice(0, 8)}`;
+    const [typoCityRow] = await sql<{ id: string }[]>`
+      insert into cities (name, region, country, country_code, slug)
+      values (${typoCity}, 'California', 'United States', 'US', ${`sobona-${taxonomySuffix}`})
+      returning id
+    `;
+    const typoCityId = typoCityRow!.id;
+    try {
+      await page.goto(`/admin/cities?q=${encodeURIComponent(typoCity)}`);
+      await page.getByRole("link", { name: `Edit ${typoCity}` }).click();
+      await expect(page.getByLabel("State", { exact: true })).toHaveValue(
+        "California",
+      );
+      await page.getByLabel("City name").fill(fixedCity);
+      await page.getByRole("button", { name: "Save city" }).click();
+      await expect(page.getByRole("status")).toContainText(
+        `${fixedCity} was saved`,
+      );
+      await expect(
+        page.getByRole("heading", { level: 1, name: fixedCity }),
+      ).toBeVisible();
+      // The form keeps the saved country and state after saving.
+      await expect(page.getByLabel("Country")).toHaveValue("US");
+      await expect(page.getByLabel("State", { exact: true })).toHaveValue(
+        "California",
+      );
+      await page.goto(`/admin/cities?q=${encodeURIComponent(fixedCity)}`);
+      await expect(
+        page.getByText(
+          `sonoma-${taxonomySuffix.slice(0, 8)}-california-united-states`,
+        ),
+      ).toBeVisible();
+    } finally {
+      await sql`delete from audit_events where target_id = ${typoCityId}`;
+      await sql`delete from cities where id = ${typoCityId}`;
+    }
 
     await page.goto("/admin/categories");
     await page.getByLabel("Category name").fill(taxonomyCategoryName);
