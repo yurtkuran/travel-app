@@ -3,7 +3,13 @@ import { notFound } from "next/navigation";
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { PageHeading } from "@/components/ui/page-heading";
 import { requireAdminSession } from "@/features/auth/server/session";
+import { listPlaceMedia } from "@/features/media/server/media";
 import { PlaceLinkList } from "@/features/places/place-link-list";
+import {
+  primaryLinkEntries,
+  PrimaryLinkList,
+} from "@/features/places/primary-link-list";
+import { SubmissionImageGrid } from "@/features/places/submission-image-grid";
 import { getSubmissionForModeration } from "@/features/places/server/moderation";
 
 import { publishSubmissionAction } from "../actions";
@@ -33,6 +39,7 @@ export default async function AdminSubmissionPage({
     submissionId,
   );
   if (!submission) notFound();
+  const images = await listPlaceMedia(submission.id, "all");
 
   return (
     <>
@@ -78,6 +85,26 @@ export default async function AdminSubmissionPage({
             <Detail label="Address city" value={submission.addressCity} />
             <Detail label="Postal code" value={submission.postalCode} />
             <Detail label="Phone number" value={submission.phone} />
+            <div className="detail-item">
+              <dt>Website and profiles</dt>
+              <dd>
+                {primaryLinkEntries(submission).length ? (
+                  <PrimaryLinkList place={submission} />
+                ) : (
+                  "Not provided"
+                )}
+              </dd>
+            </div>
+            <div className="detail-item">
+              <dt>Images</dt>
+              <dd>
+                {images.length ? (
+                  <SubmissionImageGrid images={images} />
+                ) : (
+                  "Not provided"
+                )}
+              </dd>
+            </div>
             <div className="detail-item">
               <dt>Links</dt>
               <dd>

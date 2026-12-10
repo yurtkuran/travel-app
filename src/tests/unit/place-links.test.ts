@@ -19,11 +19,17 @@ describe("withHttps", () => {
     expect(withHttps("//example.com")).toBe("https://example.com");
   });
 
+  test("upgrades http addresses to https", () => {
+    expect(withHttps("http://www.facebook.com/Place.Name")).toBe(
+      "https://www.facebook.com/Place.Name",
+    );
+    expect(withHttps(" HTTP://example.com/a ")).toBe("https://example.com/a");
+  });
+
   test("keeps addresses that already name a scheme", () => {
     expect(withHttps("https://example.com")).toBe("https://example.com");
     expect(withHttps("HTTPS://example.com")).toBe("HTTPS://example.com");
     // Left unchanged so validation rejects them.
-    expect(withHttps("http://example.com")).toBe("http://example.com");
     expect(withHttps("javascript:alert(1)")).toBe("javascript:alert(1)");
     expect(withHttps("mailto:someone@example.com")).toBe(
       "mailto:someone@example.com",
@@ -52,12 +58,14 @@ describe("profile links", () => {
     expect(isProfileUrl(domain("instagram"), "not a url")).toBe(false);
   });
 
-  test("build browser patterns that allow a missing scheme", () => {
+  test("build browser patterns that allow a missing or http scheme", () => {
     for (const { domain: site, placeholder } of placeProfileLinks) {
       // Browsers compile the pattern attribute with the v flag, anchored.
       const pattern = new RegExp(`^(?:${profileInputPattern(site)})$`, "v");
       expect(pattern.test(placeholder)).toBe(true);
       expect(pattern.test(`https://${placeholder}`)).toBe(true);
+      expect(pattern.test(`http://${placeholder}`)).toBe(true);
+      expect(pattern.test(`ftp://${placeholder}`)).toBe(false);
       expect(pattern.test("https://example.com/page")).toBe(false);
     }
   });

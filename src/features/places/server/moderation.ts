@@ -15,6 +15,7 @@ import {
 import {
   primaryLinkColumns,
   primaryLinkSelect,
+  type PrimaryLinkUrls,
 } from "@/features/places/server/management";
 
 const moderationListSchema = z.object({
@@ -132,7 +133,7 @@ export async function listPendingSubmissions(
   };
 }
 
-export interface ModerationDetail extends ModerationListItem {
+export interface ModerationDetail extends ModerationListItem, PrimaryLinkUrls {
   addressLine2: string | null;
   addressCity: string | null;
   description: string | null;
@@ -169,12 +170,14 @@ export async function getSubmissionForModeration(
            provenance.source_url as "sourceUrl",
            provenance.recommended_on::text as "recommendedOn",
            provenance.submission_notes as "submissionNotes",
-           submitter.name as "submitterName"
+           submitter.name as "submitterName",
+           ${sql.unsafe(primaryLinkColumns)}
       from places p
       join cities city on city.id = p.city_id
       join categories category on category.id = p.category_id
       left join place_submission_provenance provenance on provenance.place_id = p.id
       left join "user" submitter on submitter.id = p.submitted_by_user_id
+      left join lateral (${sql.unsafe(primaryLinkSelect)}) links on true
      where p.id = ${placeId}
        and p.status = 'pending_review'
   `;

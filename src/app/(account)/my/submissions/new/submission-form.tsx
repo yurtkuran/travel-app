@@ -5,12 +5,20 @@ import { useActionState, useEffect, useRef } from "react";
 
 import { useUnsavedChanges } from "@/components/forms/use-unsaved-changes";
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
-import type { LinkLabelOption } from "@/features/places/links";
+import {
+  type LinkLabelOption,
+  placeProfileLinks,
+  profileInputPattern,
+} from "@/features/places/links";
 import { PlaceLinksField } from "@/features/places/place-links-field";
 import { initialSubmissionActionState } from "@/features/places/submission-action-state";
 import type { OwnedSubmissionDetail } from "@/features/places/server/submissions";
 
 import { createSubmissionAction, updateSubmissionAction } from "./actions";
+import {
+  type SubmissionImage,
+  SubmissionImagePicker,
+} from "./submission-image-picker";
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   return message ? (
@@ -24,14 +32,42 @@ function describedBy(helpId: string, errorId: string, error?: string) {
   return `${helpId}${error ? ` ${errorId}` : ""}`;
 }
 
+// The website, map listing, and profile pages, each stored once per place.
+const primaryLinkInputs = [
+  {
+    hint: "Enter a public web address",
+    key: "officialWebsite",
+    label: "Official website",
+    pattern: undefined,
+    placeholder: "www.example.com",
+  },
+  {
+    hint: "Enter a public web address",
+    key: "mapListing",
+    label: "Map listing",
+    pattern: undefined,
+    placeholder: "maps.example.com/place",
+  },
+  ...placeProfileLinks.map(({ domain, key, label, placeholder }) => ({
+    hint: `Enter a ${label} address, such as ${placeholder}`,
+    key,
+    label,
+    pattern: profileInputPattern(domain),
+    placeholder,
+  })),
+] as const;
+
 export function SubmissionForm({
   categories,
   cities,
+  images = [],
   labels,
   submission,
 }: {
   categories: { id: string; label: string }[];
   cities: { id: string; label: string }[];
+  /** The submission's saved images, when editing. */
+  images?: SubmissionImage[];
   labels: LinkLabelOption[];
   submission?: OwnedSubmissionDetail;
 }) {
@@ -77,10 +113,6 @@ export function SubmissionForm({
           <h2 className="form-section__title" id="place-information-title">
             Place information
           </h2>
-          <p className="form-section__description">
-            Name, city, and category are required when you submit, but not when
-            saving a private draft.
-          </p>
         </div>
         <div className="form-grid form-grid--two">
           <div className="form-field form-grid__wide">
@@ -187,10 +219,6 @@ export function SubmissionForm({
           <h2 className="form-section__title" id="place-address-title">
             Address
           </h2>
-          <p className="form-section__description">
-            Add as much location detail as is useful. The selected city supplies
-            the region and country context.
-          </p>
         </div>
         <div className="form-grid form-grid--two form-grid--address">
           <div className="form-field">
@@ -251,12 +279,57 @@ export function SubmissionForm({
             published with the place after review.
           </p>
         </div>
+        <div className="form-grid form-grid--two submission-form__profiles">
+          {primaryLinkInputs.map(
+            ({ hint, key, label, pattern, placeholder }) => (
+              <div className="form-field" key={key}>
+                <label htmlFor={`submission-${key}`}>{label}</label>
+                <input
+                  aria-describedby={
+                    state.fieldErrors[key]
+                      ? `submission-${key}-error`
+                      : undefined
+                  }
+                  aria-invalid={Boolean(state.fieldErrors[key])}
+                  defaultValue={submission?.[key] ?? ""}
+                  id={`submission-${key}`}
+                  maxLength={2048}
+                  name={key}
+                  pattern={pattern}
+                  placeholder={placeholder}
+                  title={hint}
+                  {...urlInputProps}
+                />
+                <FieldError
+                  id={`submission-${key}-error`}
+                  message={state.fieldErrors[key]}
+                />
+              </div>
+            ),
+          )}
+        </div>
         <PlaceLinksField
           customLabelNote="Your label is used for this link. An administrator reviews new labels before they are offered to everyone."
           error={state.fieldErrors.links}
           initialLinks={submission?.links}
           labels={labels}
           onChange={markDirty}
+        />
+      </fieldset>
+
+      <fieldset aria-labelledby="place-images-title" className="form-section">
+        <div className="form-section__heading">
+          <h2 className="form-section__title" id="place-images-title">
+            Images
+          </h2>
+          <p className="form-section__description">
+            The first image becomes the cover. Images are published with the
+            place after review.
+          </p>
+        </div>
+        <SubmissionImagePicker
+          error={state.fieldErrors.images}
+          existing={images}
         />
       </fieldset>
 

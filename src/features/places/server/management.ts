@@ -93,6 +93,21 @@ const managedPlaceListSchema = z.object({
     .default("all")
     .catch("all"),
 });
+/** The fixed links: website, map listing, and review and social pages. */
+export const primaryLinkFields = {
+  mapListing: optionalHttpsUrl,
+  officialWebsite: optionalHttpsUrl,
+  facebook: profileUrl("facebook"),
+  instagram: profileUrl("instagram"),
+  linkedin: profileUrl("linkedin"),
+  yelp: profileUrl("yelp"),
+  youtube: profileUrl("youtube"),
+};
+export type PrimaryLinkUrls = PlaceProfileUrls & {
+  mapListing: string | null;
+  officialWebsite: string | null;
+};
+
 export const canonicalPlaceSchema = z
   .object({
     addressCity: optional(120),
@@ -104,18 +119,12 @@ export const canonicalPlaceSchema = z
     // Omitted links leave the stored labelled links unchanged.
     links: placeLinksSchema.optional(),
     longitude: optionalCoordinate(-180, 180),
-    mapListing: optionalHttpsUrl,
     name: z.string().trim().min(1).max(160),
-    officialWebsite: optionalHttpsUrl,
     phone: optional(50),
     postalCode: optional(32),
     streetAddress: optional(200),
     typeLabel: optional(120),
-    facebook: profileUrl("facebook"),
-    instagram: profileUrl("instagram"),
-    linkedin: profileUrl("linkedin"),
-    yelp: profileUrl("yelp"),
-    youtube: profileUrl("youtube"),
+    ...primaryLinkFields,
   })
   .refine((value) => Boolean(value.latitude) === Boolean(value.longitude), {
     message: "Latitude and longitude must be supplied together",
@@ -252,13 +261,10 @@ export async function getManagedPlace(
 }
 
 /** Replaces the fixed links: website, map listing, and profile pages. */
-async function syncPrimaryLinks(
+export async function syncPrimaryLinks(
   transaction: Transaction,
   placeId: string,
-  input: PlaceProfileUrls & {
-    mapListing: string | null;
-    officialWebsite: string | null;
-  },
+  input: PrimaryLinkUrls,
 ) {
   await transaction`
     delete from place_links where place_id=${placeId} and type <> 'other'

@@ -5,6 +5,8 @@ export const mediaPolicy = {
   displayMaximumPixels: 1600,
   maximumBytes: 10 * 1024 * 1024,
   maximumImagesPerPlace: 12,
+  /** Images a submitter may add in one save, keeping uploads under the body limit. */
+  maximumImagesPerSubmissionSave: 6,
   /** Photos a user may add to one visit; adjust freely. */
   maximumPhotosPerVisit: 6,
   maximumInputPixels: 40_000_000,

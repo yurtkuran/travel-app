@@ -321,6 +321,44 @@ describe("place submission lifecycle", () => {
     await sql`update cities set is_active = true where id = ${cityId}`;
   });
 
+  test("saves a submission's website and profile pages", async () => {
+    const draft = await createPlaceDraft(
+      actor,
+      {
+        instagram: "instagram.com/example",
+        name: "Linked draft",
+        officialWebsite: "www.example.com",
+      },
+      "draft",
+    );
+    createdPlaceIds.push(draft.id);
+    expect(await getOwnSubmission(actor, draft.id)).toMatchObject({
+      facebook: null,
+      instagram: "https://instagram.com/example",
+      officialWebsite: "https://www.example.com",
+    });
+
+    await updatePlaceDraft(
+      actor,
+      draft.id,
+      { name: "Linked draft", yelp: "www.yelp.com/biz/example" },
+      "draft",
+    );
+    expect(await getOwnSubmission(actor, draft.id)).toMatchObject({
+      instagram: null,
+      officialWebsite: null,
+      yelp: "https://www.yelp.com/biz/example",
+    });
+
+    await expect(
+      createPlaceDraft(
+        actor,
+        { name: "Wrong site", yelp: "www.example.com/biz" },
+        "draft",
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
   test("accepts only public HTTPS provenance URLs", () => {
     expect(isSafePublicHttpsUrl("https://example.com/place")).toBe(true);
     expect(isSafePublicHttpsUrl("http://example.com/place")).toBe(false);
