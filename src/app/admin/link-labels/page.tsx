@@ -1,7 +1,6 @@
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FeedbackBanner } from "@/components/ui/feedback-banner";
-import { FormConfirmationDialog } from "@/components/ui/form-confirmation-dialog";
 import { PageHeading } from "@/components/ui/page-heading";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { requireAdminSession } from "@/features/auth/server/session";
@@ -11,7 +10,7 @@ import {
   type ManagedLinkLabel,
 } from "@/features/places/server/links";
 
-import { linkLabelVisibilityAction, renameLinkLabelAction } from "./actions";
+import { LinkLabelMenu } from "./link-label-menu";
 
 export default async function AdminLinkLabelsPage({
   searchParams,
@@ -30,10 +29,16 @@ export default async function AdminLinkLabelsPage({
       {query.updated ? (
         <FeedbackBanner>Label {query.updated}.</FeedbackBanner>
       ) : null}
-      {query.error ? (
+      {query.error === "rename" ? (
         <FeedbackBanner tone="error">
           The label could not be renamed. Labels must be unique and{" "}
           {maximumLinkLabelLength} characters or fewer.
+        </FeedbackBanner>
+      ) : null}
+      {query.error === "delete" ? (
+        <FeedbackBanner tone="error">
+          The label could not be deleted because a link now uses it. Hide it
+          instead.
         </FeedbackBanner>
       ) : null}
       <section
@@ -47,7 +52,8 @@ export default async function AdminLinkLabelsPage({
               Labels offered when adding links to a place. Administrators add
               labels with Custom on the place form; contributors&apos; labels
               are added when their submission or edit is approved. Hidden labels
-              stay on existing links but are no longer offered.
+              stay on existing links but are no longer offered. Labels no link
+              uses can be deleted.
             </p>
           </div>
         </div>
@@ -81,42 +87,14 @@ export default async function AdminLinkLabelsPage({
                 header: "Actions",
                 key: "actions",
                 render: (label) => (
-                  <div className="link-label-actions">
-                    <FormConfirmationDialog
-                      action={renameLinkLabelAction}
-                      confirmLabel="Rename label"
-                      description={`Links that use ${label.name} show the new name everywhere.`}
-                      eyebrow="Rename label"
-                      fields={{ labelId: label.id }}
-                      title={`Rename ${label.name}`}
-                      triggerLabel="Rename"
-                      variant="secondary"
-                    >
-                      <div className="form-field confirmation-dialog__field">
-                        <label htmlFor={`link-label-name-${label.id}`}>
-                          Label
-                        </label>
-                        <input
-                          defaultValue={label.name}
-                          id={`link-label-name-${label.id}`}
-                          maxLength={maximumLinkLabelLength}
-                          name="name"
-                          required
-                        />
-                      </div>
-                    </FormConfirmationDialog>
-                    <form action={linkLabelVisibilityAction}>
-                      <input name="labelId" type="hidden" value={label.id} />
-                      <input
-                        name="intent"
-                        type="hidden"
-                        value={label.isActive ? "hide" : "show"}
-                      />
-                      <button className="button-secondary" type="submit">
-                        {label.isActive ? "Hide" : "Show"}
-                      </button>
-                    </form>
-                  </div>
+                  <LinkLabelMenu
+                    canDelete={
+                      label.linkCount === 0 && label.pendingProposalCount === 0
+                    }
+                    id={label.id}
+                    isActive={label.isActive}
+                    name={label.name}
+                  />
                 ),
               },
             ]}

@@ -7,6 +7,7 @@ import { getSqlClient } from "@/db/client";
 import { AuthorizationError, type Actor } from "@/features/auth/permissions";
 import type { PlaceLinkValue } from "@/features/places/links";
 import {
+  deleteLinkLabel,
   listActiveLinkLabels,
   listManagedLinkLabels,
   PlaceLinkError,
@@ -448,5 +449,65 @@ describe("place links", () => {
     expect((await getPublishedPlace(place.id))?.links[0]?.labelName).toBe(
       renamed,
     );
+  });
+
+  test("deletes only labels that nothing uses", async () => {
+    const usage = async (id: string) =>
+      (await listManagedLinkLabels(admin)).find((label) => label.id === id);
+
+    // A label used by a place link can only be hidden.
+    const used = uniqueLabel("Used Label");
+    const place = await createCanonicalPlace(
+      admin,
+      placeValues(`Label Use ${randomUUID()}`, [
+        link({ label: used, url: "https://example.com/used" }),
+      ]),
+    );
+    placeIds.push(place.id);
+    const usedLabel = (await labelByName(used))!;
+    await expect(deleteLinkLabel(admin, usedLabel.id)).rejects.toBeInstanceOf(
+      PlaceLinkError,
+    );
+
+    // So can a label a pending change proposal uses.
+    const spare = uniqueLabel("Spare Label");
+    const [spareRow] = await sql<{ id: string }[]>`
+      insert into link_labels (name, created_by_user_id) values (${spare}, ${admin.id}) returning id
+    `;
+    const spareId = spareRow!.id;
+    const current = (await getManagedPlace(admin, place.id))!;
+    const proposal = await createChangeProposal(
+      user,
+      place.id,
+      {
+        ...placeValues(current.name, [
+          link({ labelId: spareId, url: "https://example.com/proposed" }),
+        ]),
+        description: current.description ?? "",
+      },
+      "",
+    );
+    proposalIds.push(proposal.id);
+    expect(await usage(spareId)).toMatchObject({
+      linkCount: 0,
+      pendingProposalCount: 1,
+    });
+    await expect(deleteLinkLabel(admin, spareId)).rejects.toBeInstanceOf(
+      PlaceLinkError,
+    );
+
+    // Once the proposal is no longer pending, the label can go.
+    await sql`update place_change_proposals set status = 'withdrawn' where id = ${proposal.id}`;
+    await expect(deleteLinkLabel(user, spareId)).rejects.toBeInstanceOf(
+      AuthorizationError,
+    );
+    await deleteLinkLabel(admin, spareId);
+    expect(await labelByName(spare)).toBeNull();
+    const [audit] = await sql<{ metadata: { name: string } }[]>`
+      select metadata from audit_events
+       where action = 'link_label.deleted' and target_id = ${spareId}
+    `;
+    expect(audit?.metadata).toEqual({ name: spare });
+    await sql`delete from audit_events where target_id = ${spareId}`;
   });
 });

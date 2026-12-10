@@ -273,6 +273,30 @@ test.describe("authentication boundaries", () => {
       page.getByRole("cell", { name: taxonomyCityName }),
     ).toBeVisible();
 
+    // A label that no link uses can be hidden and deleted from its menu.
+    const spareLabel = `Spare Label ${taxonomySuffix.slice(0, 8)}`;
+    await sql`insert into link_labels (name) values (${spareLabel})`;
+    await page.goto("/admin/link-labels");
+    const spareMenu = page.getByRole("button", {
+      name: `More actions for ${spareLabel}`,
+    });
+    // Hiding takes effect straight from the menu.
+    await spareMenu.click();
+    await page.getByRole("menuitem", { name: "Hide" }).click();
+    await expect(page).toHaveURL(/updated=hidden$/);
+    await expect(
+      page.getByRole("row", { name: new RegExp(spareLabel) }),
+    ).toContainText("Hidden");
+    await spareMenu.click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page
+      .getByRole("dialog", { name: `Delete ${spareLabel}?` })
+      .getByRole("button", { name: "Delete label" })
+      .click();
+    await expect(page).toHaveURL(/updated=deleted$/);
+    await expect(page.getByRole("status")).toContainText("Label deleted.");
+    await expect(page.getByRole("cell", { name: spareLabel })).toHaveCount(0);
+
     await page.goto("/admin/categories");
     await page.getByLabel("Category name").fill(taxonomyCategoryName);
     await page

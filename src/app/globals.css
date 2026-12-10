@@ -1980,9 +1980,10 @@ a.metric-card:hover .metric-card__label {
   list-style: none;
 }
 
-.link-label-actions {
-  display: inline-flex;
-  gap: 0.5rem;
+/* The ⋯ button sits at the right edge of the Actions column. */
+.link-label-menu {
+  display: flex;
+  justify-content: flex-end;
 }
 
 @media (max-width: 64rem) {
