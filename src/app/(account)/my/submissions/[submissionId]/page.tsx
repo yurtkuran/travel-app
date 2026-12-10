@@ -10,9 +10,11 @@ import {
   listSubmissionTaxonomy,
 } from "@/features/places/server/submissions";
 import { PlaceLinkList } from "@/features/places/place-link-list";
+import { ProvenanceForm } from "@/features/places/provenance-form";
 import { SubmissionStatus } from "@/features/places/submission-status";
 
 import { SubmissionForm } from "../new/submission-form";
+import { updateOwnProvenanceAction } from "./actions";
 
 function Detail({ label, value }: { label: string; value?: string | null }) {
   return (
@@ -43,7 +45,19 @@ export default async function SubmissionPage({
   if (!submission) notFound();
   const created = typeof query.created === "string" ? query.created : undefined;
   const updated = typeof query.updated === "string" ? query.updated : undefined;
-  const editing = query.edit === "true" && submission.status === "draft";
+  // Until an administrator decides, the whole submission can be edited;
+  // afterwards only the private "How you found it" details can.
+  const editable =
+    submission.status === "draft" || submission.status === "pending_review";
+  const editing = query.edit === "true" && editable;
+  const editingSource = query.edit === "source" && !editable;
+  const editHref = `/my/submissions/${submission.id}?edit=${editable ? "true" : "source"}`;
+  const editLabel =
+    submission.status === "draft"
+      ? "Edit draft"
+      : editable
+        ? "Edit submission"
+        : "Edit how you found it";
   const [taxonomy, labels] = editing
     ? await Promise.all([
         listSubmissionTaxonomy(session.actor),
@@ -55,23 +69,19 @@ export default async function SubmissionPage({
     <>
       <PageHeading
         action={
-          submission.status === "draft" ? (
-            <div className="moderation-actions">
-              <SubmissionStatus status={submission.status} />
-              <Link
-                className="button-secondary"
-                href={
-                  editing
-                    ? `/my/submissions/${submission.id}`
-                    : `/my/submissions/${submission.id}?edit=true`
-                }
-              >
-                {editing ? "Cancel editing" : "Edit draft"}
-              </Link>
-            </div>
-          ) : (
+          <div className="moderation-actions">
             <SubmissionStatus status={submission.status} />
-          )
+            <Link
+              className="button-secondary"
+              href={
+                editing || editingSource
+                  ? `/my/submissions/${submission.id}`
+                  : editHref
+              }
+            >
+              {editing || editingSource ? "Cancel editing" : editLabel}
+            </Link>
+          </div>
         }
         description="Review the public place information and the private recommendation provenance attached to this contribution."
         eyebrow="Contribution workspace"
@@ -82,9 +92,13 @@ export default async function SubmissionPage({
           <FeedbackBanner tone="success">
             {created === "submitted" || updated === "submitted"
               ? "Your place was submitted for administrative review."
-              : updated === "draft"
-                ? "Your private draft changes were saved."
-                : "Your private draft was saved."}
+              : updated === "pending"
+                ? "Your changes were saved. The place is still waiting for review."
+                : updated === "source"
+                  ? "Your “How you found it” details were saved."
+                  : updated === "draft"
+                    ? "Your private draft changes were saved."
+                    : "Your private draft was saved."}
           </FeedbackBanner>
         </div>
       ) : null}
@@ -95,7 +109,15 @@ export default async function SubmissionPage({
           </FeedbackBanner>
         </div>
       ) : null}
-      {editing && taxonomy ? (
+      {editingSource ? (
+        <ProvenanceForm
+          action={updateOwnProvenanceAction}
+          cancelHref={`/my/submissions/${submission.id}`}
+          placeId={submission.id}
+          provenance={submission}
+          variant="section"
+        />
+      ) : editing && taxonomy ? (
         <SubmissionForm
           categories={taxonomy.categories}
           cities={taxonomy.cities}

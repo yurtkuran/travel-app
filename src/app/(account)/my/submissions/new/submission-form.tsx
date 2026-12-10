@@ -49,6 +49,7 @@ export function SubmissionForm({
   // hydration because the server's date (UTC) can differ from the browser's.
   const recommendedOnRef = useRef<HTMLInputElement>(null);
   const isNew = !submission;
+  const awaitingReview = submission?.status === "pending_review";
   useEffect(() => {
     const input = recommendedOnRef.current;
     if (!isNew || !input || input.value) return;
@@ -341,10 +342,17 @@ export function SubmissionForm({
       </fieldset>
 
       <div className="submission-form__actions">
-        <p>
-          Saving keeps the draft private. Submitting sends it to the
-          administration review queue.
-        </p>
+        {awaitingReview ? (
+          <p>
+            Saving keeps your place in the review queue. Moving it back to
+            drafts takes it out of the queue until you submit it again.
+          </p>
+        ) : (
+          <p>
+            Saving keeps the draft private. Submitting sends it to the
+            administration review queue.
+          </p>
+        )}
         <div>
           <button
             className="button-secondary"
@@ -353,7 +361,11 @@ export function SubmissionForm({
             type="submit"
             value="draft"
           >
-            {submission ? "Save changes" : "Save draft"}
+            {awaitingReview
+              ? "Move back to drafts"
+              : submission
+                ? "Save changes"
+                : "Save draft"}
           </button>
           <button
             className="button-primary"
@@ -362,7 +374,11 @@ export function SubmissionForm({
             type="submit"
             value="submit"
           >
-            {pending ? "Saving…" : "Submit for review"}
+            {pending
+              ? "Saving…"
+              : awaitingReview
+                ? "Save changes"
+                : "Submit for review"}
           </button>
         </div>
       </div>

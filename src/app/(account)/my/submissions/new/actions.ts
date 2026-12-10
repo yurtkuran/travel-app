@@ -132,6 +132,6 @@ export async function updateSubmissionAction(
   }
 
   redirect(
-    `/my/submissions/${result.id}?updated=${result.status === "draft" ? "draft" : "submitted"}`,
+    `/my/submissions/${result.id}?updated=${result.status === "draft" ? "draft" : result.wasPending ? "pending" : "submitted"}`,
   );
 }
